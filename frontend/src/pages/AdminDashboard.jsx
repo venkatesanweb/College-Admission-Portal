@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import API from '../api/axiosConfig';
 import { toast } from 'react-toastify';
-import { FiUsers, FiCheckCircle, FiXCircle, FiBookOpen, FiCalendar, FiBarChart2, FiLogOut, FiMessageSquare, FiSearch, FiEye, FiPlus, FiClock } from 'react-icons/fi';
+import { FiUsers, FiCheckCircle, FiXCircle, FiBookOpen, FiCalendar, FiBarChart2, FiLogOut, FiMessageSquare, FiSearch, FiEye, FiPlus, FiClock, FiCpu } from 'react-icons/fi';
 import ApplicationDetailModal from '../components/ApplicationDetailModal';
 
 const AdminDashboard = () => {
@@ -25,6 +25,10 @@ const AdminDashboard = () => {
   // Slot modal
   const [slotModal, setSlotModal] = useState(false);
   const [slotForm, setSlotForm] = useState({ title: '', description: '', startTime: '', endTime: '', courseId: '', collegeName: '' });
+
+  // Course modal state
+  const [courseModal, setCourseModal] = useState(null); // null | 'new' | courseId
+  const [courseForm, setCourseForm] = useState({ name: '', description: '', totalSeats: '', duration: '', fees: '' });
 
   // Bookings details modal
   const [bookingDetails, setBookingDetails] = useState(null); // { slot, bookings: [] }
@@ -56,9 +60,9 @@ const AdminDashboard = () => {
       if (filters.admissionCategory) params.append('admissionCategory', filters.admissionCategory);
 
       const res = await API.get(`/admin/applications?${params}`);
-      setApplications(res.data.data.content);
-      setTotalPages(res.data.data.totalPages);
-      setTotalElements(res.data.data.totalElements);
+      setApplications(res.data.data?.content || []);
+      setTotalPages(res.data.data?.totalPages || 0);
+      setTotalElements(res.data.data?.totalElements || 0);
     } catch (err) {
       toast.error('Failed to load applications');
     } finally { setLoading(false); }
@@ -67,14 +71,14 @@ const AdminDashboard = () => {
   const fetchCourses = async () => {
     try {
       const res = await API.get('/admin/courses');
-      setCourses(res.data.data);
+      setCourses(res.data.data || []);
     } catch (err) { toast.error('Failed to load courses'); }
   };
 
   const fetchSlots = async () => {
     try {
       const res = await API.get('/admin/slots');
-      setSlots(res.data.data);
+      setSlots(res.data.data || []);
     } catch (err) { toast.error('Failed to load slots'); }
   };
 
@@ -110,6 +114,52 @@ const AdminDashboard = () => {
     await rejectApplication(rejectModal, rejectRemarks);
     setRejectModal(null);
     setRejectRemarks('');
+  };
+
+  const handleSaveCourse = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...courseForm,
+        totalSeats: parseInt(courseForm.totalSeats),
+        fees: parseFloat(courseForm.fees || 0),
+        // Admin creates course for their own college implicitly via backend.
+      };
+      if (courseModal === 'new') {
+        await API.post('/admin/courses', payload);
+        toast.success('Course created!');
+      } else {
+        await API.put(`/admin/courses/${courseModal}`, payload);
+        toast.success('Course updated!');
+      }
+      setCourseModal(null);
+      fetchCourses();
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to save course'); }
+  };
+
+  const deleteCourse = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this course?')) return;
+    try {
+      await API.delete(`/admin/courses/${id}`);
+      toast.success('Course deleted');
+      fetchCourses();
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to delete course'); }
+  };
+
+  const openEditCourse = (course) => {
+    setCourseForm({
+      name: course.name,
+      description: course.description || '',
+      totalSeats: course.totalSeats,
+      duration: course.duration || '',
+      fees: course.fees || '',
+    });
+    setCourseModal(course.id);
+  };
+
+  const openNewCourse = () => {
+    setCourseForm({ name: '', description: '', totalSeats: '', duration: '', fees: '' });
+    setCourseModal('new');
   };
 
   const handleFilter = () => { setPage(0); fetchApplications(); };
@@ -159,18 +209,19 @@ const AdminDashboard = () => {
   return (
     <div className="app-layout">
       <aside className="sidebar">
-        <div className="sidebar-brand"><h2>🎓 Admission Portal</h2><p>Admin Panel</p></div>
+        <div className="sidebar-brand"><h2>🎓 Admission Portal</h2><p>Dept Admin Panel</p></div>
         <nav className="sidebar-nav">
           <button className={`sidebar-link ${activeTab === 'applications' ? 'active' : ''}`} onClick={() => setActiveTab('applications')}><FiUsers /> Applications</button>
           <button className={`sidebar-link ${activeTab === 'courses' ? 'active' : ''}`} onClick={() => setActiveTab('courses')}><FiBookOpen /> Courses</button>
           <button className={`sidebar-link ${activeTab === 'slots' ? 'active' : ''}`} onClick={() => setActiveTab('slots')}><FiCalendar /> Slots</button>
           <Link to="/admin/reports" className="sidebar-link"><FiBarChart2 /> Reports</Link>
+          <Link to="/admin/ai-assistant" className="sidebar-link"><FiCpu /> AI Assistant</Link>
           <Link to="/admin/chat" className="sidebar-link"><FiMessageSquare /> Chat</Link>
         </nav>
         <div className="sidebar-footer">
           <div style={{ padding: '0 16px', marginBottom: 12 }}>
             <p style={{ fontSize: '0.85rem', fontWeight: 600 }}>{user?.fullName}</p>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{user?.role}</p>
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{user?.role} {user?.department ? `- ${user.department}` : ''}</p>
           </div>
           <button className="sidebar-link" onClick={handleLogout}><FiLogOut /> Logout</button>
         </div>
@@ -270,17 +321,41 @@ const AdminDashboard = () => {
 
           {activeTab === 'courses' && (
             <div className="card">
-              <div className="card-header"><div><h2 className="card-title">Courses</h2><p className="card-subtitle">{courses.length} courses &nbsp;<span style={{ fontSize: '0.75rem', color: 'var(--warning, #f59e0b)', fontWeight: 500 }}>⚠ Course management is restricted to Super Admin only</span></p></div></div>
+              <div className="card-header">
+                <div>
+                  <h2 className="card-title">Course Management</h2>
+                  <p className="card-subtitle">{courses.length} courses</p>
+                </div>
+                <button className="btn btn-primary" onClick={openNewCourse}><FiPlus /> Add Course</button>
+              </div>
+              {loading ? (
+                <div style={{ textAlign: 'center', padding: 40 }}><div className="spinner" style={{ margin: '0 auto' }}></div></div>
+              ) : (
               <div className="table-container">
                 <table className="table">
-                  <thead><tr><th>College</th><th>Course</th><th>Duration</th><th>Fees</th><th>Total Seats</th><th>Available</th></tr></thead>
+                  <thead><tr><th>Course</th><th>Duration</th><th>Fees</th><th>Total Seats</th><th>Available</th><th>Actions</th></tr></thead>
                   <tbody>
                     {courses.map(c => (
-                      <tr key={c.id}><td>{c.collegeName}</td><td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{c.name}</td><td>{c.duration || '—'}</td><td>₹{c.fees || 0}</td><td>{c.totalSeats}</td><td><span className={`badge ${c.availableSeats > 0 ? 'badge-accepted' : 'badge-rejected'}`}>{c.availableSeats}</span></td></tr>
+                      <tr key={c.id}>
+                        <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{c.name}</td>
+                        <td>{c.duration || '—'}</td>
+                        <td>₹{c.fees || 0}</td>
+                        <td>{c.totalSeats}</td>
+                        <td><span className={`badge ${c.availableSeats > 0 ? 'badge-accepted' : 'badge-rejected'}`}>{c.availableSeats}</span></td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button className="btn btn-ghost btn-sm" title="Edit" onClick={() => openEditCourse(c)}><FiPlus style={{transform: "rotate(45deg)"}} /></button>
+                          </div>
+                        </td>
+                      </tr>
                     ))}
+                    {courses.length === 0 && (
+                      <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 32 }}>No courses yet. Click "Add Course" to create one.</td></tr>
+                    )}
                   </tbody>
                 </table>
               </div>
+              )}
             </div>
           )}
 
@@ -386,20 +461,60 @@ const AdminDashboard = () => {
                 <div className="form-group"><label className="form-label">End Time *</label><input type="datetime-local" className="form-input" value={slotForm.endTime} onChange={e => setSlotForm({ ...slotForm, endTime: e.target.value })} required /></div>
               </div>
               <div className="form-row">
-                <div className="form-group"><label className="form-label">College (optional)</label>
-                  <select className="form-select" value={slotForm.collegeName || ''} onChange={e => setSlotForm({ ...slotForm, collegeName: e.target.value, courseId: '' })}>
-                    <option value="">All Colleges</option>
-                    {Array.from(new Set(courses.map(c => c.collegeName).filter(Boolean))).map(college => (<option key={college} value={college}>{college}</option>))}
-                  </select>
-                </div>
                 <div className="form-group"><label className="form-label">Course (optional)</label>
                   <select className="form-select" value={slotForm.courseId || ''} onChange={e => setSlotForm({ ...slotForm, courseId: e.target.value })}>
                     <option value="">General</option>
-                    {courses.filter(c => !slotForm.collegeName || c.collegeName === slotForm.collegeName).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 12 }}><button type="button" className="btn btn-secondary" onClick={() => setSlotModal(false)}>Cancel</button><button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Create Slot</button></div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ===== Course Modal ===== */}
+      {courseModal && (
+        <div className="modal-overlay" onClick={() => setCourseModal(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>{courseModal === 'new' ? 'Add Course' : 'Edit Course'}</h2>
+              <button className="modal-close" onClick={() => setCourseModal(null)}>×</button>
+            </div>
+            <form onSubmit={handleSaveCourse}>
+              <div className="form-group">
+                <label className="form-label">Program / Course Name *</label>
+                <input className="form-input" value={courseForm.name} onChange={e => setCourseForm({ ...courseForm, name: e.target.value })} required />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Department *</label>
+                <input className="form-input" value={courseForm.department} onChange={e => setCourseForm({ ...courseForm, department: e.target.value })} required />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Description</label>
+                <textarea className="form-textarea" rows={3} value={courseForm.description} onChange={e => setCourseForm({ ...courseForm, description: e.target.value })} />
+              </div>
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label">Total Seats *</label>
+                  <input type="number" min="1" className="form-input" value={courseForm.totalSeats} onChange={e => setCourseForm({ ...courseForm, totalSeats: e.target.value })} required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Duration</label>
+                  <input className="form-input" placeholder="e.g. 4 Years" value={courseForm.duration} onChange={e => setCourseForm({ ...courseForm, duration: e.target.value })} />
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Fees (₹)</label>
+                <input type="number" min="0" className="form-input" value={courseForm.fees} onChange={e => setCourseForm({ ...courseForm, fees: e.target.value })} />
+              </div>
+              <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setCourseModal(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
+                  {courseModal === 'new' ? 'Create Course' : 'Save Changes'}
+                </button>
+              </div>
             </form>
           </div>
         </div>

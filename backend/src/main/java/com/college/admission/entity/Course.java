@@ -1,5 +1,6 @@
 package com.college.admission.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -23,8 +24,9 @@ public class Course {
     @Column(nullable = false, unique = true)
     private String name;
 
-    @Column(nullable = false)
-    private String collegeName;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "college_id", nullable = false)
+    private College college;
 
     @Column(length = 1000)
     private String description;
@@ -44,6 +46,7 @@ public class Course {
 
     private String department;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "course", cascade = CascadeType.ALL)
     private List<Application> applications = new ArrayList<>();
 

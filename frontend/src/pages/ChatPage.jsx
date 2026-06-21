@@ -87,7 +87,7 @@ const ChatPage = () => {
   const fetchConversation = async (otherUserId) => {
     try {
       const res = await API.get(`/chat/conversation/${otherUserId}`);
-      setMessages(res.data.data);
+      setMessages(res.data.data || []);
     } catch (err) { toast.error('Failed to load messages'); }
   };
 
@@ -129,12 +129,12 @@ const ChatPage = () => {
   const fetchBroadcasts = async () => {
     try {
       const res = await API.get('/chat/broadcasts');
-      setBroadcasts(res.data.data);
+      setBroadcasts(res.data.data || []);
     } catch (err) { /* silent */ }
   };
 
   const handleLogout = () => { logout(); navigate('/login'); };
-  const backPath = user?.role === 'STUDENT' ? '/student/dashboard' : '/admin/dashboard';
+  const backPath = user?.role === 'ROLE_STUDENT' ? '/student/dashboard' : (user?.role === 'ROLE_COLLEGE_ADMIN' ? '/college-admin/dashboard' : (user?.role === 'ROLE_ADMIN' ? '/admin/dashboard' : '/super-admin/dashboard'));
 
   return (
     <div className="app-layout">
@@ -171,7 +171,7 @@ const ChatPage = () => {
                       <div className="chat-user-avatar">{c.fullName?.charAt(0)?.toUpperCase()}</div>
                       <div className="chat-user-info">
                         <h4>{c.fullName}</h4>
-                        <p>{c.role}</p>
+                        <p>{c.role?.name || c.role}</p>
                       </div>
                     </div>
                   ))
@@ -213,17 +213,45 @@ const ChatPage = () => {
                 <div ref={messagesEndRef} />
               </div>
 
-              {((selectedContact && !(user?.role === 'STUDENT' && selectedContact?.role === 'SUPER_ADMIN')) || (broadcastMode && (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN'))) && (
-                <div className="chat-input-area">
-                  <input
-                    type="text"
-                    placeholder={broadcastMode ? 'Type a broadcast message...' : 'Type a message...'}
-                    value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
-                    onKeyPress={handleKeyPress}
-                  />
-                  <button className="btn btn-primary" onClick={sendMessage}><FiSend /></button>
-                </div>
+              {!broadcastMode && selectedContact && (() => {
+                const selectedContactRole = selectedContact?.role?.name || selectedContact?.role;
+                return user?.role === 'ROLE_STUDENT' && (selectedContactRole === 'ROLE_COLLEGE_ADMIN' || selectedContactRole === 'ROLE_SUPER_ADMIN') ? (
+                  <div style={{ padding: '16px 24px', textAlign: 'center', color: 'var(--text-muted)', background: 'rgba(255, 255, 255, 0.05)', borderTop: '1px solid var(--border-color)', fontSize: '0.9rem' }}>
+                    {selectedContactRole === 'ROLE_COLLEGE_ADMIN' 
+                      ? 'Only College Admins can initiate chat. You can only read messages from College Admins.'
+                      : 'You cannot send messages to Super Admins.'}
+                  </div>
+                ) : (
+                  <div className="chat-input-area">
+                    <input
+                      type="text"
+                      placeholder="Type a message..."
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyPress={handleKeyPress}
+                    />
+                    <button className="btn btn-primary" onClick={sendMessage}><FiSend /></button>
+                  </div>
+                );
+              })()}
+
+              {broadcastMode && (
+                user?.role === 'ROLE_COLLEGE_ADMIN' ? (
+                  <div className="chat-input-area">
+                    <input
+                      type="text"
+                      placeholder="Type a broadcast message..."
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyPress={handleKeyPress}
+                    />
+                    <button className="btn btn-primary" onClick={sendMessage}><FiSend /></button>
+                  </div>
+                ) : (
+                  <div style={{ padding: '16px 24px', textAlign: 'center', color: 'var(--text-muted)', background: 'rgba(255, 255, 255, 0.05)', borderTop: '1px solid var(--border-color)', fontSize: '0.9rem' }}>
+                    Only College Admins can send broadcast messages.
+                  </div>
+                )
               )}
             </div>
           </div>

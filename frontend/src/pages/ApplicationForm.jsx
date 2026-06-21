@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import API from '../api/axiosConfig';
 import { toast } from 'react-toastify';
@@ -79,6 +79,9 @@ const ApplicationForm = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { id } = useParams();
+  const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+  const collegeNameQuery = queryParams.get('collegeName');
   
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -94,6 +97,7 @@ const ApplicationForm = () => {
     ...initialFormState,
     emailId: user?.email || '',
     mobileNumber: user?.phone || '',
+    collegeName: collegeNameQuery || '',
   });
 
   useEffect(() => {
@@ -485,7 +489,7 @@ const ApplicationForm = () => {
             </div>
             <div className="form-group" style={{ gridColumn: 'span 2' }}>
               <label className="form-label">College *</label>
-              <select name="collegeName" className="form-select" value={form.collegeName} onChange={handleChange} required>
+              <select name="collegeName" className="form-select" value={form.collegeName} onChange={handleChange} required disabled={!!collegeNameQuery}>
                 <option value="">Select a college</option>
                 {Array.from(new Set(courses.map(c => c.collegeName).filter(Boolean))).map(college => (
                   <option key={college} value={college}>{college}</option>

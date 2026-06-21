@@ -42,12 +42,14 @@ public class SecurityConfig {
             .cors(cors -> {})
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/ws/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/courses").permitAll()
-                .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "COLLEGE_ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/college-admin/**").hasAnyRole("COLLEGE_ADMIN", "SUPER_ADMIN")
                 .requestMatchers("/api/super-admin/**").hasRole("SUPER_ADMIN")
                 .requestMatchers("/api/student/**").hasRole("STUDENT")
-                .requestMatchers("/api/reports/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/reports/**").hasAnyRole("ADMIN", "COLLEGE_ADMIN", "SUPER_ADMIN")
                 .anyRequest().authenticated()
             )
             .sessionManagement(session -> session

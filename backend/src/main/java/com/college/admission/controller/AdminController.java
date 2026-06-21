@@ -1,6 +1,7 @@
 package com.college.admission.controller;
 
 import com.college.admission.dto.request.ApplicationRequest;
+import com.college.admission.dto.request.CourseRequest;
 import com.college.admission.dto.request.SlotRequest;
 import com.college.admission.dto.response.*;
 import com.college.admission.entity.User;
@@ -44,11 +45,16 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "submittedAt") String sortBy,
-            @RequestParam(defaultValue = "desc") String sortDir) {
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @AuthenticationPrincipal User admin) {
 
         Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Long filterCollegeId = admin.getRole().getName().equals("ROLE_SUPER_ADMIN") ? null : (admin.getCollege() != null ? admin.getCollege().getId() : null);
+        String filterDepartment = admin.getRole().getName().equals("ROLE_ADMIN") ? admin.getDepartment() : null;
+
         Page<ApplicationResponse> applications = applicationService.getFilteredApplications(
                 studentName, minMarks, maxMarks, courseId, status, startDate, endDate, search, collegeName, admissionCategory,
+                filterCollegeId, filterDepartment,
                 PageRequest.of(page, size, sort));
 
         return ResponseEntity.ok(ApiResponse.success(applications));
@@ -97,11 +103,32 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success("Application marked for review", response));
     }
 
-    // ==================== Course Management (View Only for Admin) ====================
+    // ==================== Course Management (College Admin) ====================
 
     @GetMapping("/courses")
-    public ResponseEntity<ApiResponse<java.util.List<CourseResponse>>> getAllCoursesForAdmin() {
-        return ResponseEntity.ok(ApiResponse.success(courseService.getAllCourses()));
+    public ResponseEntity<ApiResponse<java.util.List<CourseResponse>>> getAllCoursesForAdmin(@AuthenticationPrincipal User admin) {
+        return ResponseEntity.ok(ApiResponse.success(courseService.getAllCoursesForAdminFilter(admin)));
+    }
+
+    @PostMapping("/courses")
+    public ResponseEntity<ApiResponse<CourseResponse>> createCourse(
+            @Valid @RequestBody CourseRequest request,
+            @AuthenticationPrincipal User admin) {
+        return ResponseEntity.ok(ApiResponse.success("Course created", courseService.createCourseForAdmin(request, admin)));
+    }
+
+    @PutMapping("/courses/{id}")
+    public ResponseEntity<ApiResponse<CourseResponse>> updateCourse(
+            @PathVariable Long id,
+            @Valid @RequestBody CourseRequest request,
+            @AuthenticationPrincipal User admin) {
+        return ResponseEntity.ok(ApiResponse.success("Course updated", courseService.updateCourseForAdmin(id, request, admin)));
+    }
+
+    @DeleteMapping("/courses/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteCourse(@PathVariable Long id) {
+        courseService.deleteCourse(id);
+        return ResponseEntity.ok(ApiResponse.success("Course deleted", null));
     }
 
     // ==================== Slot Management ====================
@@ -112,8 +139,8 @@ public class AdminController {
     }
 
     @GetMapping("/slots")
-    public ResponseEntity<ApiResponse<List<SlotResponse>>> getAllSlots() {
-        return ResponseEntity.ok(ApiResponse.success(slotService.getAllSlots()));
+    public ResponseEntity<ApiResponse<List<SlotResponse>>> getAllSlots(@AuthenticationPrincipal User admin) {
+        return ResponseEntity.ok(ApiResponse.success(slotService.getAllSlotsForAdminFilter(admin)));
     }
 
     @GetMapping("/slots/{id}/bookings")

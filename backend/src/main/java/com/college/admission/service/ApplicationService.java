@@ -125,7 +125,7 @@ public class ApplicationService {
                 student.getEmail(),
                 student.getFullName(),
                 course.getName(),
-                course.getCollegeName(),
+                course.getCollege().getName(),
                 course.getDepartment()
         );
 
@@ -273,10 +273,11 @@ public class ApplicationService {
             Long courseId, ApplicationStatus status,
             LocalDateTime startDate, LocalDateTime endDate,
             String search, String collegeName, String admissionCategory,
+            Long collegeId, String department,
             Pageable pageable) {
 
         Specification<Application> spec = ApplicationSpecification.withFilters(
-                studentName, minMarks, maxMarks, courseId, status, startDate, endDate, search, collegeName, admissionCategory);
+                studentName, minMarks, maxMarks, courseId, status, startDate, endDate, search, collegeName, admissionCategory, collegeId, department);
 
         return applicationRepository.findAll(spec, pageable)
                 .map(this::mapToResponse);
@@ -313,7 +314,7 @@ public class ApplicationService {
                 application.getStudent().getEmail(),
                 application.getStudent().getFullName(),
                 application.getCourse().getName(),
-                application.getCourse().getCollegeName(),
+                application.getCourse().getCollege().getName(),
                 application.getCourse().getDepartment(),
                 status.name(),
                 remarks
@@ -333,7 +334,7 @@ public class ApplicationService {
                 .studentName(app.getStudent().getFullName())
                 .studentEmail(app.getStudent().getEmail())
                 .studentId(app.getStudent().getId())
-                .collegeName(app.getCourse().getCollegeName())
+                .collegeName(app.getCourse().getCollege() != null ? app.getCourse().getCollege().getName() : null)
                 .courseName(app.getCourse().getName())
                 .courseId(app.getCourse().getId())
                 .status(app.getStatus().name())

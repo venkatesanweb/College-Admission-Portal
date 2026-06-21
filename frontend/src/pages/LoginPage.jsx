@@ -8,7 +8,10 @@ const LoginPage = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const [requiresTwoFactor, setRequiresTwoFactor] = useState(false);
+  const [tempToken, setTempToken] = useState('');
+  const [otp, setOtp] = useState('');
+  const { login, verifyTwoFactor } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -17,18 +20,33 @@ const LoginPage = () => {
     setLoading(true);
 
     try {
-      const data = await login(email, password);
-      toast.success('Welcome back, ' + data.fullName + '!');
-      switch (data.role) {
-        case 'STUDENT': navigate('/student/dashboard'); break;
-        case 'ADMIN': navigate('/admin/dashboard'); break;
-        case 'SUPER_ADMIN': navigate('/super-admin/dashboard'); break;
-        default: navigate('/');
+      if (requiresTwoFactor) {
+        const data = await verifyTwoFactor(email, otp, tempToken);
+        routeUser(data);
+      } else {
+        const data = await login(email, password);
+        if (data.requiresTwoFactor) {
+          setRequiresTwoFactor(true);
+          setTempToken(data.temporaryToken);
+          toast.info('Please enter the OTP sent to your email to continue.');
+        } else {
+          routeUser(data);
+        }
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid email or password');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const routeUser = (data) => {
+    toast.success('Welcome back, ' + data.fullName + '!');
+    switch (data.role) {
+      case 'ROLE_STUDENT': navigate('/student/dashboard'); break;
+      case 'ROLE_ADMIN': navigate('/admin/dashboard'); break;
+      case 'ROLE_SUPER_ADMIN': navigate('/super-admin/dashboard'); break;
+      default: navigate('/');
     }
   };
 
@@ -43,34 +61,51 @@ const LoginPage = () => {
         {error && <div className="auth-error">{error}</div>}
 
         <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="login-email">Email Address</label>
-            <input
-              id="login-email"
-              type="email"
-              className="form-input"
-              placeholder="Enter your email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+          {!requiresTwoFactor ? (
+            <>
+              <div className="form-group">
+                <label className="form-label" htmlFor="login-email">Email Address</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  className="form-input"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="login-password">Password</label>
-            <input
-              id="login-password"
-              type="password"
-              className="form-input"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="login-password">Password</label>
+                <input
+                  id="login-password"
+                  type="password"
+                  className="form-input"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
+            </>
+          ) : (
+            <div className="form-group">
+              <label className="form-label" htmlFor="login-otp">Enter OTP (sent to your email)</label>
+              <input
+                id="login-otp"
+                type="text"
+                className="form-input"
+                placeholder="Enter 6-digit OTP"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                required
+              />
+            </div>
+          )}
 
           <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
-            {loading ? 'Signing in...' : 'Sign In'}
+            {loading ? 'Processing...' : requiresTwoFactor ? 'Verify OTP' : 'Sign In'}
           </button>
         </form>
 

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import API from '../api/axiosConfig';
 import { toast } from 'react-toastify';
-import { FiFileText, FiClock, FiCheckCircle, FiXCircle, FiPlus, FiBell, FiLogOut, FiCalendar, FiMessageSquare, FiUpload, FiEye, FiBookOpen, FiCornerUpRight, FiTrash2 } from 'react-icons/fi';
+import { FiFileText, FiClock, FiCheckCircle, FiXCircle, FiPlus, FiBell, FiLogOut, FiCalendar, FiMessageSquare, FiUpload, FiEye, FiBookOpen, FiCornerUpRight, FiTrash2, FiCpu, FiSend } from 'react-icons/fi';
 import ApplicationDetailModal from '../components/ApplicationDetailModal';
 
 const StudentDashboard = () => {
@@ -27,6 +27,94 @@ const StudentDashboard = () => {
   const [selectedFile, setSelectedFile] = useState(null);
   const fileInputRef = useRef(null);
 
+  // Floating AI Assistant States
+  const [showAiWidget, setShowAiWidget] = useState(false);
+  const [colleges, setColleges] = useState([]);
+  const [selectedCollege, setSelectedCollege] = useState('');
+  const [widgetMessages, setWidgetMessages] = useState([
+    {
+      id: 'welcome',
+      role: 'assistant',
+      content: 'Hello! I am your AI Admission Assistant 🎓. Select your college above and ask me anything about admissions, courses, fees, or important dates!',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    }
+  ]);
+  const [widgetInput, setWidgetInput] = useState('');
+  const [widgetLoading, setWidgetLoading] = useState(false);
+  const widgetMessagesEndRef = useRef(null);
+
+  // Show welcome alert about the bot on entry
+  useEffect(() => {
+    toast.info("💡 If you have any queries about admissions, courses, or fees, please use our AI Admission Assistant Bot at the bottom right corner!", {
+      position: "top-right",
+      autoClose: 12000,
+      hideProgressBar: false,
+      closeOnClick: true,
+      pauseOnHover: true,
+      draggable: true,
+    });
+    fetchColleges();
+  }, []);
+
+  const fetchColleges = async () => {
+    try {
+      const res = await API.get('/courses');
+      const coursesList = res.data.data || [];
+      const names = Array.from(new Set(coursesList.map(c => c.collegeName))).filter(Boolean);
+      const list = names.map((name, i) => ({ id: i, name }));
+      if (list.length === 0) list.push({ id: 1, name: 'Central University' });
+      setColleges(list);
+      setSelectedCollege(list[0].name);
+    } catch {
+      setColleges([{ id: 1, name: 'Central University' }]);
+      setSelectedCollege('Central University');
+    }
+  };
+
+  const sendWidgetMessage = async (e) => {
+    e.preventDefault();
+    if (!widgetInput.trim()) return;
+
+    const userMsg = {
+      id: Date.now().toString(),
+      role: 'user',
+      content: widgetInput,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+
+    setWidgetMessages(prev => [...prev, userMsg]);
+    const currentQuestion = widgetInput;
+    setWidgetInput('');
+    setWidgetLoading(true);
+    setTimeout(() => widgetMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+
+    try {
+      const payload = {
+        pdfBase64: '',
+        question: currentQuestion,
+        collegeName: selectedCollege
+      };
+      const res = await API.post('/ai/chat', payload);
+      setWidgetMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: res.data.data || 'Could not fetch a response.',
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }]);
+    } catch (err) {
+      const errMsg = err.response?.data?.message || 'Error communicating with the AI Assistant server.';
+      setWidgetMessages(prev => [...prev, {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: `⚠️ Error: ${errMsg}`,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }]);
+    } finally {
+      setWidgetLoading(false);
+      setTimeout(() => widgetMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === 'dashboard') fetchApplications();
     if (activeTab === 'courses') fetchCourses();
@@ -41,8 +129,8 @@ const StudentDashboard = () => {
     setLoading(true);
     try {
       const res = await API.get(`/student/applications?page=${page}&size=5`);
-      setApplications(res.data.data.content);
-      setTotalPages(res.data.data.totalPages);
+      setApplications(res.data.data?.content || []);
+      setTotalPages(res.data.data?.totalPages || 0);
     } catch (err) { toast.error('Failed to load applications'); }
     finally { setLoading(false); }
   };
@@ -51,7 +139,7 @@ const StudentDashboard = () => {
     setLoading(true);
     try {
       const res = await API.get('/student/slots');
-      setSlots(res.data.data);
+      setSlots(res.data.data || []);
     } catch (err) { toast.error('Failed to load available slots'); }
     finally { setLoading(false); }
   };
@@ -59,7 +147,7 @@ const StudentDashboard = () => {
   const fetchMyBookings = async () => {
     try {
       const res = await API.get('/student/slots/my-bookings');
-      setMyBookings(res.data.data);
+      setMyBookings(res.data.data || []);
     } catch (err) { /* silent */ }
   };
 
@@ -67,7 +155,7 @@ const StudentDashboard = () => {
     setLoading(true);
     try {
       const res = await API.get('/courses');
-      setCourses(res.data.data);
+      setCourses(res.data.data || []);
     } catch (err) { /* silent */ }
     finally { setLoading(false); }
   };
@@ -75,14 +163,14 @@ const StudentDashboard = () => {
   const fetchUnreadCount = async () => {
     try {
       const res = await API.get('/student/notifications/unread-count');
-      setUnreadCount(res.data.data);
+      setUnreadCount(res.data.data || 0);
     } catch (err) { /* silent */ }
   };
 
   const fetchNotifications = async () => {
     try {
       const res = await API.get('/student/notifications');
-      setNotifications(res.data.data);
+      setNotifications(res.data.data || []);
     } catch (err) { /* silent */ }
   };
 
@@ -382,19 +470,29 @@ const StudentDashboard = () => {
           )}
 
           {activeTab === 'courses' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>
-              {courses.map(c => {
-                const appliedApp = applications.find(a => a.courseName === c.name);
-                return (
-                  <div key={c.id} className="card" style={{ padding: 24, borderLeft: `4px solid ${appliedApp ? 'var(--success)' : 'var(--accent-primary)'}` }}>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>{c.collegeName}</div>
-                    <h4 style={{ fontWeight: 700, fontSize: '1.1rem', margin: '4px 0' }}>{c.name}</h4>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Available Seats: {c.availableSeats} / {c.totalSeats}</p>
-                    {appliedApp ? <span className="badge badge-accepted" style={{ marginTop: 12 }}>✓ Applied</span> : <Link to="/student/apply" className="btn btn-primary btn-sm" style={{ marginTop: 12 }}>Apply Now</Link>}
-                  </div>
-                );
-              })}
-            </div>
+            loading ? (
+              <div style={{ textAlign: 'center', padding: 40 }}><div className="spinner" style={{ margin: '0 auto' }}></div></div>
+            ) : courses.length === 0 ? (
+              <div className="empty-state">
+                <FiBookOpen size={48} />
+                <h3>No Courses Available</h3>
+                <p>There are currently no courses or programs open for admission.</p>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20 }}>
+                {courses.map(c => {
+                  const appliedApp = applications.find(a => a.courseName === c.name);
+                  return (
+                    <div key={c.id} className="card" style={{ padding: 24, borderLeft: `4px solid ${appliedApp ? 'var(--success)' : 'var(--accent-primary)'}` }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>{c.collegeName}</div>
+                      <h4 style={{ fontWeight: 700, fontSize: '1.1rem', margin: '4px 0' }}>{c.name}</h4>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Seats Filled: {c.totalSeats - c.availableSeats} / {c.totalSeats}</p>
+                      {appliedApp ? <span className="badge badge-accepted" style={{ marginTop: 12 }}>✓ Applied</span> : <Link to="/student/apply" className="btn btn-primary btn-sm" style={{ marginTop: 12 }}>Apply Now</Link>}
+                    </div>
+                  );
+                })}
+              </div>
+            )
           )}
         </div>
       </main>
@@ -457,6 +555,176 @@ const StudentDashboard = () => {
       )}
 
       {detailModal && <ApplicationDetailModal detailModal={detailModal} setDetailModal={setDetailModal} />}
+
+      {/* Floating AI Assistant Action Button & Drawer */}
+      <div 
+        style={{ 
+          position: 'fixed', 
+          bottom: 24, 
+          right: 24, 
+          zIndex: 1000,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          gap: 16
+        }}
+      >
+        {/* Floating Chat Box */}
+        {showAiWidget && (
+          <div 
+            className="card" 
+            style={{ 
+              width: 380, 
+              height: 500, 
+              display: 'flex', 
+              flexDirection: 'column', 
+              padding: 0, 
+              overflow: 'hidden', 
+              boxShadow: '0 12px 32px rgba(0, 0, 0, 0.15)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '16px',
+              background: 'var(--bg-card)'
+            }}
+          >
+            {/* Header */}
+            <div 
+              style={{ 
+                padding: '16px 20px', 
+                background: 'var(--accent-primary)', 
+                color: 'white', 
+                display: 'flex', 
+                justifyContent: 'space-between', 
+                alignItems: 'center' 
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <FiCpu size={20} />
+                <div>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0, color: 'white' }}>AI Admission Assistant</h3>
+                  <span style={{ fontSize: '0.75rem', opacity: 0.85 }}>Online | Llama 3.3</span>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowAiWidget(false)} 
+                style={{ background: 'none', border: 'none', color: 'white', fontSize: '1.4rem', cursor: 'pointer', lineHeight: 1 }}
+              >
+                ×
+              </button>
+            </div>
+
+            {/* College Selector inside Chat Box */}
+            <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>College:</span>
+              <select
+                className="form-select"
+                style={{ padding: '4px 24px 4px 8px', fontSize: '0.75rem', border: '1px solid var(--border-color)', borderRadius: '6px', backgroundPosition: 'right 6px center', minWidth: 180, height: 28, margin: 0 }}
+                value={selectedCollege}
+                onChange={(e) => setSelectedCollege(e.target.value)}
+              >
+                {colleges.map((c) => (
+                  <option key={c.id} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Message History */}
+            <div 
+              style={{ 
+                flex: 1, 
+                padding: 16, 
+                overflowY: 'auto', 
+                background: 'var(--bg-secondary)', 
+                display: 'flex', 
+                flexDirection: 'column', 
+                gap: 12 
+              }}
+            >
+              {widgetMessages.map((msg) => (
+                <div
+                  key={msg.id}
+                  style={{
+                    alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
+                    maxWidth: '85%',
+                    background: msg.role === 'user' ? 'var(--accent-primary)' : 'var(--bg-card)',
+                    color: msg.role === 'user' ? 'white' : 'var(--text-primary)',
+                    border: msg.role === 'user' ? 'none' : '1px solid var(--border-color)',
+                    borderRadius: '12px',
+                    borderBottomRightRadius: msg.role === 'user' ? 2 : '12px',
+                    borderBottomLeftRadius: msg.role === 'user' ? '12px' : 2,
+                    padding: '10px 14px',
+                    boxShadow: 'var(--shadow-sm)',
+                    fontSize: '0.82rem'
+                  }}
+                >
+                  <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{msg.content}</div>
+                  <span style={{ display: 'block', textAlign: 'right', fontSize: '0.65rem', color: msg.role === 'user' ? 'rgba(255,255,255,0.7)' : 'var(--text-muted)', marginTop: 4 }}>
+                    {msg.time}
+                  </span>
+                </div>
+              ))}
+
+              {widgetLoading && (
+                <div style={{ alignSelf: 'flex-start', background: 'var(--bg-card)', border: '1px solid var(--border-color)', padding: '10px 14px', borderRadius: '12px', borderBottomLeftRadius: 2, fontSize: '0.82rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span className="spinner" style={{ width: 12, height: 12, borderWidth: '2px', display: 'inline-block' }}></span>
+                    <span style={{ color: 'var(--text-secondary)' }}>Thinking...</span>
+                  </div>
+                </div>
+              )}
+              <div ref={widgetMessagesEndRef} />
+            </div>
+
+            {/* Input Form */}
+            <form
+              onSubmit={sendWidgetMessage}
+              style={{ display: 'flex', gap: 8, padding: 12, background: 'var(--bg-card)', borderTop: '1px solid var(--border-color)', alignItems: 'center' }}
+            >
+              <input
+                type="text"
+                className="form-input"
+                style={{ flex: 1, borderRadius: '18px', padding: '8px 16px', fontSize: '0.82rem', background: 'var(--bg-input)' }}
+                placeholder="Ask me anything..."
+                disabled={widgetLoading}
+                value={widgetInput}
+                onChange={(e) => setWidgetInput(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{ borderRadius: '50%', width: 34, height: 34, padding: 0, flexShrink: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}
+                disabled={!widgetInput.trim() || widgetLoading}
+              >
+                <FiSend size={14} style={{ color: 'white' }} />
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Circular Floating Icon Button (FAB) */}
+        <button
+          onClick={() => {
+            setShowAiWidget(!showAiWidget);
+            setTimeout(() => widgetMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+          }}
+          className="btn btn-primary"
+          style={{
+            borderRadius: '50%',
+            width: 60,
+            height: 60,
+            boxShadow: '0 4px 16px rgba(99, 102, 241, 0.35)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            cursor: 'pointer',
+            border: 'none',
+            fontSize: '1.5rem',
+            transition: 'transform 0.2s',
+          }}
+          title="AI Admission Assistant"
+        >
+          <FiCpu style={{ color: 'white' }} />
+        </button>
+      </div>
     </div>
   );
 };

@@ -68,6 +68,22 @@ public class SlotService {
                 .collect(Collectors.toList());
     }
 
+    public List<SlotResponse> getAllSlotsForAdminFilter(User admin) {
+        return slotRepository.findAll().stream()
+                .filter(s -> {
+                    if (admin.getRole().getName().equals("ROLE_SUPER_ADMIN")) return true;
+                    if (admin.getCollege() == null) return false;
+                    if (s.getCourse() == null || s.getCourse().getCollege() == null) return false;
+                    if (!s.getCourse().getCollege().getId().equals(admin.getCollege().getId())) return false;
+                    if (admin.getRole().getName().equals("ROLE_ADMIN")) {
+                        return admin.getDepartment() != null && admin.getDepartment().equals(s.getCourse().getDepartment());
+                    }
+                    return true;
+                })
+                .map(slot -> mapToResponse(slot, null))
+                .collect(Collectors.toList());
+    }
+
     @Transactional
     public SlotResponse bookSlot(Long slotId, LocalDateTime appointmentTime, User student) {
         validateAppointmentTime(slotId, appointmentTime);
