@@ -7,8 +7,17 @@ import { FiSend, FiArrowLeft, FiLogOut, FiMessageSquare, FiRadio } from 'react-i
 import SockJS from 'sockjs-client';
 import { Client } from '@stomp/stompjs';
 
+const getRoleName = (role) => {
+  if (!role) return '';
+  let str = '';
+  if (typeof role === 'string') str = role;
+  else if (typeof role === 'object' && role.name) str = role.name;
+  else str = String(role);
+  return str.replace(/^ROLE_/, '');
+};
+
 const ChatPage = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, isStudent, isAdmin, isSuperAdmin, isCollegeAdmin } = useAuth();
   const navigate = useNavigate();
   const [contacts, setContacts] = useState([]);
   const [selectedContact, setSelectedContact] = useState(null);
@@ -43,19 +52,21 @@ const ChatPage = () => {
         webSocketFactory: () => new SockJS(import.meta.env.VITE_WS_URL || 'http://localhost:8080/ws'),
         reconnectDelay: 5000,
         onConnect: () => {
-          client.subscribe(`/topic/user/${user.userId}/messages`, (msg) => {
-            const received = JSON.parse(msg.body);
-            const currentSelected = selectedContactRef.current;
-            if (currentSelected && (currentSelected.id === received.senderId || currentSelected.userId === received.senderId)) {
-              setMessages(prev => {
-                if (prev.some(m => m.id === received.id)) return prev;
-                return [...prev, received];
-              });
-            } else {
-              toast.info(`New message from ${received.senderName}`);
-              fetchContacts(); // refresh contacts list to show new contact if needed
-            }
-          });
+          if (user?.userId) {
+            client.subscribe(`/topic/user/${user.userId}/messages`, (msg) => {
+              const received = JSON.parse(msg.body);
+              const currentSelected = selectedContactRef.current;
+              if (currentSelected && (currentSelected.id === received.senderId || currentSelected.userId === received.senderId)) {
+                setMessages(prev => {
+                  if (prev.some(m => m.id === received.id)) return prev;
+                  return [...prev, received];
+                });
+              } else {
+                toast.info(`New message from ${received.senderName}`);
+                fetchContacts();
+              }
+            });
+          }
           client.subscribe('/topic/broadcast', (msg) => {
             const received = JSON.parse(msg.body);
             setBroadcasts(prev => {
@@ -87,7 +98,7 @@ const ChatPage = () => {
   const fetchConversation = async (otherUserId) => {
     try {
       const res = await API.get(`/chat/conversation/${otherUserId}`);
-      setMessages(res.data.data);
+      setMessages(res.data.data || []);
     } catch (err) { toast.error('Failed to load messages'); }
   };
 
@@ -129,12 +140,26 @@ const ChatPage = () => {
   const fetchBroadcasts = async () => {
     try {
       const res = await API.get('/chat/broadcasts');
-      setBroadcasts(res.data.data);
+      setBroadcasts(res.data.data || []);
     } catch (err) { /* silent */ }
   };
 
   const handleLogout = () => { logout(); navigate('/login'); };
-  const backPath = user?.role === 'STUDENT' ? '/student/dashboard' : '/admin/dashboard';
+
+  let backPath = '/student/dashboard';
+  if (isCollegeAdmin) backPath = '/college-admin/dashboard';
+  else if (isSuperAdmin) backPath = '/super-admin/dashboard';
+  else if (isAdmin) backPath = '/admin/dashboard';
+
+  const selectedContactRole = getRoleName(selectedContact?.role);
+
+  const filteredContacts = contacts.filter(c => {
+    if (isSuperAdmin) {
+      const roleStr = getRoleName(c.role);
+      return roleStr === 'COLLEGE_ADMIN';
+    }
+    return true;
+  });
 
   return (
     <div className="app-layout">
@@ -143,9 +168,11 @@ const ChatPage = () => {
         <nav className="sidebar-nav">
           <Link to={backPath} className="sidebar-link"><FiArrowLeft /> Back to Dashboard</Link>
           <div className="sidebar-link active"><FiMessageSquare /> Chat</div>
-          <button className="sidebar-link" onClick={() => { setBroadcastMode(!broadcastMode); setSelectedContact(null); fetchBroadcasts(); }}>
-            <FiRadio /> {broadcastMode ? 'Direct Messages' : 'Broadcasts'}
-          </button>
+          {!isSuperAdmin && (
+            <button className="sidebar-link" onClick={() => { setBroadcastMode(!broadcastMode); setSelectedContact(null); fetchBroadcasts(); }}>
+              <FiRadio /> {broadcastMode ? 'Direct Messages' : 'Broadcasts'}
+            </button>
+          )}
         </nav>
         <div className="sidebar-footer">
           <button className="sidebar-link" onClick={handleLogout}><FiLogOut /> Logout</button>
@@ -158,20 +185,20 @@ const ChatPage = () => {
             {/* Contacts List */}
             {!broadcastMode && (
               <div className="chat-sidebar">
-                <div className="chat-sidebar-header">Contacts</div>
-                {contacts.length === 0 ? (
+                <div className="chat-sidebar-header">{isSuperAdmin ? 'College Admins' : 'Contacts'}</div>
+                {filteredContacts.length === 0 ? (
                   <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>No contacts found</div>
                 ) : (
-                  contacts.map(c => (
+                  filteredContacts.map(c => (
                     <div
-                      key={c.id}
-                      className={`chat-user-item ${selectedContact?.id === c.id ? 'active' : ''}`}
+                      key={c.id || c.userId}
+                      className={`chat-user-item ${selectedContact?.id === c.id || selectedContact?.userId === c.userId ? 'active' : ''}`}
                       onClick={() => { setSelectedContact(c); setBroadcastMode(false); }}
                     >
-                      <div className="chat-user-avatar">{c.fullName?.charAt(0)?.toUpperCase()}</div>
+                      <div className="chat-user-avatar">{c.fullName?.charAt(0)?.toUpperCase() || 'U'}</div>
                       <div className="chat-user-info">
                         <h4>{c.fullName}</h4>
-                        <p>{c.role}</p>
+                        <p>{getRoleName(c.role)}</p>
                       </div>
                     </div>
                   ))
@@ -204,7 +231,7 @@ const ChatPage = () => {
                   <div className="empty-state"><FiMessageSquare size={48} /><h3>No Messages Yet</h3><p>Start the conversation!</p></div>
                 ) : (
                   messages.map(msg => (
-                    <div key={msg.id} className={`chat-message ${msg.senderId === user.userId ? 'sent' : 'received'}`}>
+                    <div key={msg.id} className={`chat-message ${msg.senderId === user?.userId ? 'sent' : 'received'}`}>
                       <div>{msg.content}</div>
                       <span className="time">{new Date(msg.sentAt).toLocaleTimeString()}</span>
                     </div>
@@ -213,7 +240,7 @@ const ChatPage = () => {
                 <div ref={messagesEndRef} />
               </div>
 
-              {((selectedContact && !(user?.role === 'STUDENT' && selectedContact?.role === 'SUPER_ADMIN')) || (broadcastMode && (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN'))) && (
+              {((selectedContact && !(isStudent && selectedContactRole === 'SUPER_ADMIN')) || (broadcastMode && (isAdmin || isSuperAdmin || isCollegeAdmin))) && (
                 <div className="chat-input-area">
                   <input
                     type="text"

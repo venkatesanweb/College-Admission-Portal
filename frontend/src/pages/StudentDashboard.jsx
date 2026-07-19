@@ -5,6 +5,7 @@ import API from '../api/axiosConfig';
 import { toast } from 'react-toastify';
 import { FiFileText, FiClock, FiCheckCircle, FiXCircle, FiPlus, FiBell, FiLogOut, FiCalendar, FiMessageSquare, FiUpload, FiEye, FiBookOpen, FiCornerUpRight, FiTrash2 } from 'react-icons/fi';
 import ApplicationDetailModal from '../components/ApplicationDetailModal';
+import AiChatbotWidget from '../components/AiChatbotWidget';
 
 const StudentDashboard = () => {
   const { user, logout } = useAuth();
@@ -457,6 +458,7 @@ const StudentDashboard = () => {
       )}
 
       {detailModal && <ApplicationDetailModal detailModal={detailModal} setDetailModal={setDetailModal} />}
+      <AiChatbotWidget />
     </div>
   );
 };

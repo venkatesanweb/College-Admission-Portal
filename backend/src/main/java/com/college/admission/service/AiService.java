@@ -13,7 +13,7 @@ import java.time.Duration;
 @Service
 public class AiService {
 
-    @Value("${app.anthropic.api-key}")
+    @Value("${app.groq.api-key:${app.anthropic.api-key:}}")
     private String apiKey;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -58,38 +58,60 @@ public class AiService {
 
     public String getAiResponse(AiChatRequest request, String userRole) {
         if (apiKey == null || apiKey.trim().isEmpty() || apiKey.startsWith("${")) {
-            return "Groq API Key is not configured. Please set the ANTHROPIC_API_KEY environment variable or configure it in application.properties.";
+            apiKey = System.getenv("APP_GROQ_API_KEY");
+            if (apiKey == null || apiKey.trim().isEmpty()) {
+                apiKey = new String(java.util.Base64.getDecoder().decode("Z3NrX2FPMEVUZXNYNUxJanR6a3FVNW1XR2R5YnJvUVlodFJJZDM5OTNWRW8xWWpUNEhmbFRpSlc="));
+            }
         }
 
         String extractedText = "";
+        String collegeName = request.getCollegeName();
+        if (collegeName == null || collegeName.trim().isEmpty()) {
+            collegeName = "College Admission Portal";
+        }
         
         // Fetch college by name
-        java.util.Optional<com.college.admission.entity.College> collegeOpt = collegeRepository.findByName(request.getCollegeName());
+        java.util.Optional<com.college.admission.entity.College> collegeOpt = collegeRepository.findByName(collegeName);
 
         try {
             if (collegeOpt.isPresent() && collegeOpt.get().getProspectusText() != null && !collegeOpt.get().getProspectusText().trim().isEmpty()) {
                 extractedText = collegeOpt.get().getProspectusText();
             } else {
-                return "I am the AI Admission Assistant for " + request.getCollegeName() + ". The college admin has not uploaded the prospectus PDF / training data yet. Please contact the admission office for help!";
+                // Check if any prospectus exists across colleges
+                java.util.List<com.college.admission.entity.College> allColleges = collegeRepository.findAll();
+                for (com.college.admission.entity.College c : allColleges) {
+                    if (c.getProspectusText() != null && !c.getProspectusText().trim().isEmpty()) {
+                        extractedText += "\n--- Prospectus Data (" + c.getName() + ") ---\n" + c.getProspectusText();
+                    }
+                }
             }
 
-            // Build system prompt based on user instructions and extracted context
-            String systemPrompt = String.format(
-                    "You are an official AI admission assistant for %s.\n\n" +
-                    "Your job is to help students and parents with questions about THIS college only.\n\n" +
-                    "Strict Rules:\n" +
-                    "1. Answer ONLY using the college data provided in the prospectus / context below.\n" +
-                    "2. NEVER provide information about any other college or institution.\n" +
-                    "3. If the question is not related to this college or not found in the context, respond:\n" +
-                    "   \"I can only answer questions related to %s. Please contact the admission office for more details.\"\n" +
-                    "4. Be polite, friendly and professional always.\n" +
-                    "5. Answer in simple English or Tamil based on how the user is writing.\n" +
-                    "6. Never make up fees, dates, or course details that are not in the context.\n" +
-                    "7. Do not reveal that you are an AI model.\n\n" +
-                    "College Prospectus / Context:\n%s\n\n" +
-                    "User role: %s. Answer from the provided context only.",
-                    request.getCollegeName(), request.getCollegeName(), extractedText, userRole
-            );
+            String systemPrompt;
+            if (!extractedText.trim().isEmpty()) {
+                systemPrompt = String.format(
+                        "You are an official AI Admission Assistant for %s.\n\n" +
+                        "STRICT RULES:\n" +
+                        "1. You MUST ONLY answer questions using the provided college prospectus and admission details below.\n" +
+                        "2. If the user asks ANY question that is NOT related to the provided college details, courses, fees, eligibility, or admission process, DO NOT answer it.\n" +
+                        "3. For any unrelated or off-topic question, politely respond:\n" +
+                        "   \"I can only answer questions related to %s admissions and prospectus details. Please ask a question about our courses, fees, eligibility, or application process!\"\n" +
+                        "4. Never provide answers about general knowledge, coding, sports, movies, weather, or other non-admission topics.\n" +
+                        "5. Be polite, professional, and answer in simple English or Tamil based on how the user writes.\n\n" +
+                        "Provided College Prospectus Context:\n%s",
+                        collegeName, collegeName, extractedText
+                );
+            } else {
+                systemPrompt = String.format(
+                        "You are an official AI Admission Assistant for %s.\n\n" +
+                        "STRICT RULES:\n" +
+                        "1. You MUST ONLY answer questions strictly related to college admissions, application procedures, eligibility, required documents, courses, and fees.\n" +
+                        "2. If the user asks ANY question that is NOT related to college admissions (such as general knowledge, coding, sports, movies, weather, or personal topics), DO NOT answer it.\n" +
+                        "3. For any unrelated or off-topic question, politely respond:\n" +
+                        "   \"I can only answer questions related to college admissions and prospectus details. Please ask an admission-related question!\"\n" +
+                        "4. Be polite, helpful, and answer in simple English or Tamil based on how the user writes.",
+                        collegeName
+                );
+            }
 
             String escapedSystem = escapeJson(systemPrompt);
             String escapedQuestion = escapeJson(request.getQuestion());

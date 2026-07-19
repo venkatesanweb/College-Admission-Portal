@@ -5,9 +5,10 @@ import com.college.admission.dto.request.RegisterRequest;
 import com.college.admission.dto.response.AuthResponse;
 import com.college.admission.config.JwtService;
 import com.college.admission.entity.User;
-import com.college.admission.enums.Role;
+import com.college.admission.entity.Role;
 import com.college.admission.exception.BadRequestException;
 import com.college.admission.repository.UserRepository;
+import com.college.admission.repository.RoleRepository;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Service;
 public class AuthService implements UserDetailsService {
 
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
@@ -28,12 +30,14 @@ public class AuthService implements UserDetailsService {
     private final EmailService emailService;
 
     public AuthService(UserRepository userRepository,
+                       RoleRepository roleRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        @Lazy AuthenticationManager authenticationManager,
                        OtpService otpService,
                        EmailService emailService) {
         this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.authenticationManager = authenticationManager;
@@ -64,7 +68,8 @@ public class AuthService implements UserDetailsService {
             throw new BadRequestException("Invalid or expired OTP");
         }
 
-        Role role = Role.STUDENT; // Enforce STUDENT role for public registration
+        Role role = roleRepository.findByName("ROLE_STUDENT")
+                .orElseThrow(() -> new BadRequestException("Default student role not found"));
 
         User user = User.builder()
                 .fullName(request.getFullName())
@@ -83,7 +88,7 @@ public class AuthService implements UserDetailsService {
                 .token(token)
                 .email(user.getEmail())
                 .fullName(user.getFullName())
-                .role(user.getRole().name())
+                .role(user.getRole() != null ? user.getRole().getName() : "ROLE_STUDENT")
                 .userId(user.getId())
                 .build();
     }
@@ -106,7 +111,7 @@ public class AuthService implements UserDetailsService {
                 .token(token)
                 .email(user.getEmail())
                 .fullName(user.getFullName())
-                .role(user.getRole().name())
+                .role(user.getRole() != null ? user.getRole().getName() : null)
                 .userId(user.getId())
                 .build();
     }

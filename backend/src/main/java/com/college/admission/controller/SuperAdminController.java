@@ -4,9 +4,11 @@ import com.college.admission.dto.request.CourseRequest;
 import com.college.admission.dto.response.ApiResponse;
 import com.college.admission.dto.response.AuditLogResponse;
 import com.college.admission.dto.response.CourseResponse;
+import com.college.admission.entity.Role;
 import com.college.admission.entity.User;
 import com.college.admission.exception.ResourceNotFoundException;
 import com.college.admission.repository.UserRepository;
+import com.college.admission.repository.RoleRepository;
 import com.college.admission.service.AuditLogService;
 import com.college.admission.service.CourseService;
 import jakarta.validation.Valid;
@@ -27,6 +29,7 @@ public class SuperAdminController {
 
     private final AuditLogService auditLogService;
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final CourseService courseService;
     private final com.college.admission.repository.ChatMessageRepository chatMessageRepository;
     private final com.college.admission.repository.AuditLogRepository auditLogRepository;
@@ -42,12 +45,14 @@ public class SuperAdminController {
         if (!otpService.validateOtp(request.getEmail(), request.getOtp())) {
             throw new com.college.admission.exception.BadRequestException("Invalid or expired OTP");
         }
+        Role role = roleRepository.findByName("ROLE_COLLEGE_ADMIN")
+                .orElseThrow(() -> new ResourceNotFoundException("Role", "name", "ROLE_COLLEGE_ADMIN"));
         User admin = User.builder()
                 .fullName(request.getFullName())
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
                 .phone(request.getPhone())
-                .role(com.college.admission.enums.Role.ADMIN)
+                .role(role)
                 .blocked(false)
                 .department(request.getDepartment())
                 .build();

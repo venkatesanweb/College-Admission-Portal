@@ -9,6 +9,19 @@ export function useAuth() {
   return context;
 }
 
+const getRoleString = (role) => {
+  if (!role) return '';
+  if (typeof role === 'string') return role;
+  if (typeof role === 'object' && role.name) return role.name;
+  return String(role);
+};
+
+const normalizeUserData = (data) => {
+  if (!data) return null;
+  const roleStr = getRoleString(data.role);
+  return { ...data, role: roleStr };
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
@@ -20,6 +33,7 @@ export function AuthProvider({ children }) {
       const savedUser = localStorage.getItem('user');
       if (savedToken && savedUser) {
         const parsedUser = JSON.parse(savedUser);
+        const normalized = normalizeUserData(parsedUser);
 
         const parts = savedToken.split('.');
         if (parts.length === 3) {
@@ -27,7 +41,7 @@ export function AuthProvider({ children }) {
           const expiry = payload.exp * 1000;
           if (Date.now() < expiry) {
             setToken(savedToken);
-            setUser(parsedUser);
+            setUser(normalized);
             const timeout = setTimeout(() => {
               localStorage.removeItem('token');
               localStorage.removeItem('user');
@@ -52,11 +66,12 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const response = await API.post('/auth/login', { email, password });
     const data = response.data.data;
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('user', JSON.stringify(data));
-    setToken(data.token);
-    setUser(data);
-    return data;
+    const normalized = normalizeUserData(data);
+    localStorage.setItem('token', normalized.token);
+    localStorage.setItem('user', JSON.stringify(normalized));
+    setToken(normalized.token);
+    setUser(normalized);
+    return normalized;
   };
 
   const sendOtp = async (email) => {
@@ -67,11 +82,12 @@ export function AuthProvider({ children }) {
   const register = async (fullName, email, password, phone, otp) => {
     const response = await API.post('/auth/register', { fullName, email, password, phone, otp });
     const data = response.data.data;
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('user', JSON.stringify(data));
-    setToken(data.token);
-    setUser(data);
-    return data;
+    const normalized = normalizeUserData(data);
+    localStorage.setItem('token', normalized.token);
+    localStorage.setItem('user', JSON.stringify(normalized));
+    setToken(normalized.token);
+    setUser(normalized);
+    return normalized;
   };
 
   const logout = useCallback(() => {
@@ -80,6 +96,9 @@ export function AuthProvider({ children }) {
     setToken(null);
     setUser(null);
   }, []);
+
+  const userRoleStr = getRoleString(user?.role);
+  const userRole = userRoleStr ? userRoleStr.replace(/^ROLE_/, '') : '';
 
   const value = {
     user,
@@ -90,9 +109,10 @@ export function AuthProvider({ children }) {
     sendOtp,
     logout,
     isAuthenticated: !!token,
-    isStudent: user?.role === 'STUDENT',
-    isAdmin: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN',
-    isSuperAdmin: user?.role === 'SUPER_ADMIN',
+    isStudent: userRole === 'STUDENT',
+    isCollegeAdmin: userRole === 'COLLEGE_ADMIN',
+    isAdmin: userRole === 'ADMIN' || userRole === 'SUPER_ADMIN' || userRole === 'COLLEGE_ADMIN',
+    isSuperAdmin: userRole === 'SUPER_ADMIN',
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

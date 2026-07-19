@@ -17,8 +17,13 @@ const ProtectedRoute = ({ children, roles }) => {
     return <Navigate to="/login" replace />;
   }
 
-  if (roles && !roles.includes(user?.role)) {
-    return <Navigate to="/unauthorized" replace />;
+  if (roles) {
+    const rawRole = user?.role || '';
+    const cleanRole = rawRole.replace(/^ROLE_/, '');
+    const hasRole = roles.some(r => r === rawRole || r === cleanRole || `ROLE_${r}` === rawRole);
+    if (!hasRole) {
+      return <Navigate to="/unauthorized" replace />;
+    }
   }
 
   return children;

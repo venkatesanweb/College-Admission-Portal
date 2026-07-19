@@ -1,8 +1,10 @@
 package com.college.admission.repository;
 
 import com.college.admission.entity.User;
-import com.college.admission.enums.Role;
+import com.college.admission.entity.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -15,13 +17,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRole(Role role);
     List<User> findByFullNameContainingIgnoreCase(String name);
 
-    @org.springframework.data.jpa.repository.Query("SELECT DISTINCT u FROM User u WHERE u.role = 'ADMIN' AND u.department IN (SELECT a.course.department FROM Application a WHERE a.student.id = :studentId)")
-    List<User> findAdminsForStudent(@org.springframework.data.repository.query.Param("studentId") Long studentId);
+    @Query("SELECT DISTINCT u FROM User u WHERE u.role.name = 'ROLE_ADMIN' AND u.department IN (SELECT a.course.department FROM Application a WHERE a.student.id = :studentId)")
+    List<User> findAdminsForStudent(@Param("studentId") Long studentId);
 
-    default List<User> findDepartmentAdminsForStudent(Long studentId) {
-        return findAdminsForStudent(studentId);
-    }
-
-    @org.springframework.data.jpa.repository.Query("SELECT DISTINCT a.student FROM Application a WHERE a.course.department = :department")
-    List<User> findStudentsForAdminDepartment(@org.springframework.data.repository.query.Param("department") String department);
+    @Query("SELECT DISTINCT a.student FROM Application a WHERE a.course.department = :department")
+    List<User> findStudentsForAdminDepartment(@Param("department") String department);
 }

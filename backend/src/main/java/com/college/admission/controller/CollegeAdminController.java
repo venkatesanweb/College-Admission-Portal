@@ -2,10 +2,11 @@ package com.college.admission.controller;
 
 import com.college.admission.dto.request.RegisterRequest;
 import com.college.admission.dto.response.ApiResponse;
-import com.college.admission.enums.Role;
+import com.college.admission.entity.Role;
 import com.college.admission.entity.User;
 import com.college.admission.exception.ResourceNotFoundException;
 import com.college.admission.repository.CollegeRepository;
+import com.college.admission.repository.RoleRepository;
 import com.college.admission.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,7 @@ import java.util.List;
 public class CollegeAdminController {
 
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final CollegeRepository collegeRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -39,9 +41,8 @@ public class CollegeAdminController {
             throw new com.college.admission.exception.BadRequestException("Department is required for Department Admin");
         }
 
-        if (collegeAdmin == null || collegeAdmin.getCollege() == null) {
-            throw new com.college.admission.exception.BadRequestException("College Admin is not associated with any college");
-        }
+        Role role = roleRepository.findByName("ROLE_ADMIN")
+                .orElseThrow(() -> new ResourceNotFoundException("Role", "name", "ROLE_ADMIN"));
 
         com.college.admission.entity.College college = collegeRepository.findById(collegeAdmin.getCollege().getId())
                 .orElseThrow(() -> new com.college.admission.exception.BadRequestException("College not found"));
@@ -51,7 +52,7 @@ public class CollegeAdminController {
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
                 .phone(request.getPhone())
-                .role(Role.ADMIN)
+                .role(role)
                 .college(college)
                 .blocked(false)
                 .department(request.getDepartment())
@@ -63,11 +64,8 @@ public class CollegeAdminController {
 
     @GetMapping("/admins")
     public ResponseEntity<ApiResponse<List<User>>> getDepartmentAdmins(@AuthenticationPrincipal User collegeAdmin) {
-        if (collegeAdmin == null || collegeAdmin.getCollege() == null) {
-            return ResponseEntity.ok(ApiResponse.success(List.of()));
-        }
         List<User> deptAdmins = userRepository.findAll().stream()
-                .filter(u -> u.getRole() == Role.ADMIN)
+                .filter(u -> u.getRole() != null && "ROLE_ADMIN".equals(u.getRole().getName()))
                 .filter(u -> u.getCollege() != null && u.getCollege().getId().equals(collegeAdmin.getCollege().getId()))
                 .toList();
         return ResponseEntity.ok(ApiResponse.success(deptAdmins));
@@ -80,7 +78,7 @@ public class CollegeAdminController {
         User deptAdmin = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
         
-        if (collegeAdmin == null || collegeAdmin.getCollege() == null || deptAdmin.getCollege() == null || !deptAdmin.getCollege().getId().equals(collegeAdmin.getCollege().getId())) {
+        if (deptAdmin.getCollege() == null || !deptAdmin.getCollege().getId().equals(collegeAdmin.getCollege().getId())) {
             throw new com.college.admission.exception.BadRequestException("Cannot delete admin from another college");
         }
         
@@ -91,9 +89,6 @@ public class CollegeAdminController {
     @GetMapping("/college-info")
     public ResponseEntity<ApiResponse<com.college.admission.entity.College>> getCollegeInfo(
             @AuthenticationPrincipal User collegeAdmin) {
-        if (collegeAdmin == null || collegeAdmin.getCollege() == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("College Admin not associated with a college"));
-        }
         com.college.admission.entity.College college = collegeRepository.findById(collegeAdmin.getCollege().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("College", "id", collegeAdmin.getCollege().getId()));
         return ResponseEntity.ok(ApiResponse.success(college));

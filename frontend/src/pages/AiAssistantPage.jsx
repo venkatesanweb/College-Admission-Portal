@@ -6,10 +6,8 @@ import { toast } from 'react-toastify';
 import { FiSend, FiArrowLeft, FiLogOut, FiCpu, FiUploadCloud, FiFileText, FiCheck, FiInfo } from 'react-icons/fi';
 
 const AiAssistantPage = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, isStudent, isCollegeAdmin, isSuperAdmin, isAdmin } = useAuth();
   const navigate = useNavigate();
-
-  const isStudent = user?.role === 'ROLE_STUDENT';
 
   const [colleges, setColleges] = useState([]);
   const [selectedCollege, setSelectedCollege] = useState('');
@@ -151,7 +149,8 @@ const AiAssistantPage = () => {
 
   const getBackPath = () => {
     if (isStudent) return '/student/dashboard';
-    if (user?.role === 'ROLE_COLLEGE_ADMIN') return '/college-admin/dashboard';
+    if (isCollegeAdmin) return '/college-admin/dashboard';
+    if (isSuperAdmin) return '/super-admin/dashboard';
     return '/admin/dashboard';
   };
 

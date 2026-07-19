@@ -34,7 +34,8 @@ public class ChatService {
             User receiver = userRepository.findById(request.getReceiverId())
                     .orElseThrow(() -> new ResourceNotFoundException("User", "id", request.getReceiverId()));
                     
-            if (sender.getRole() == com.college.admission.enums.Role.STUDENT && receiver.getRole() == com.college.admission.enums.Role.SUPER_ADMIN) {
+            if (sender.getRole() != null && "ROLE_STUDENT".equals(sender.getRole().getName()) &&
+                receiver.getRole() != null && "ROLE_SUPER_ADMIN".equals(receiver.getRole().getName())) {
                 throw new IllegalStateException("Students cannot message Super Admins directly. This is a broadcast channel only.");
             }
             
@@ -87,14 +88,17 @@ public class ChatService {
 
     public List<User> getDepartmentContacts(User currentUser) {
         java.util.Set<User> contacts = new java.util.HashSet<>(getChatPartners(currentUser.getId()));
-        
-        if (currentUser.getRole() == com.college.admission.enums.Role.SUPER_ADMIN || 
-            currentUser.getRole() == com.college.admission.enums.Role.ADMIN) {
-            // Admins and Super Admins can see everyone (including all registered students)
+        String roleName = currentUser.getRole() != null ? currentUser.getRole().getName() : "";
+
+        if (roleName.equals("ROLE_SUPER_ADMIN") || roleName.equals("ROLE_ADMIN") || roleName.equals("ROLE_COLLEGE_ADMIN")) {
+            // Admins and Super Admins can see everyone
             contacts.addAll(userRepository.findAll());
-        } else if (currentUser.getRole() == com.college.admission.enums.Role.STUDENT) {
+        } else if (roleName.equals("ROLE_STUDENT")) {
             // Students can see Admins
-            contacts.addAll(userRepository.findByRole(com.college.admission.enums.Role.ADMIN));
+            List<User> admins = userRepository.findAll().stream()
+                    .filter(u -> u.getRole() != null && ("ROLE_ADMIN".equals(u.getRole().getName()) || "ROLE_COLLEGE_ADMIN".equals(u.getRole().getName())))
+                    .collect(Collectors.toList());
+            contacts.addAll(admins);
         }
         
         contacts.removeIf(u -> u.getId().equals(currentUser.getId()));

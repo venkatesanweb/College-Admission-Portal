@@ -12,9 +12,9 @@ backend/apache-maven-*/
 frontend/node_modules/
 frontend/dist/
 frontend/dist-ssr/
-frontend/.vite/
 frontend/*.local
 frontend/.env
+frontend/.vite/
 
 # OS Files
 .DS_Store

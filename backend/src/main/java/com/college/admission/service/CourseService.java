@@ -6,6 +6,7 @@ import com.college.admission.entity.Course;
 import com.college.admission.exception.BadRequestException;
 import com.college.admission.exception.ResourceNotFoundException;
 import com.college.admission.repository.CourseRepository;
+import com.college.admission.repository.CollegeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,15 +18,18 @@ import java.util.stream.Collectors;
 public class CourseService {
 
     private final CourseRepository courseRepository;
+    private final CollegeRepository collegeRepository;
 
     public CourseResponse createCourse(CourseRequest request) {
         if (courseRepository.existsByName(request.getName())) {
             throw new BadRequestException("Course with name '" + request.getName() + "' already exists");
         }
 
+        com.college.admission.entity.College college = collegeRepository.findByName(request.getCollegeName()).orElse(null);
+
         Course course = Course.builder()
                 .name(request.getName())
-                .collegeName(request.getCollegeName())
+                .college(college)
                 .description(request.getDescription())
                 .totalSeats(request.getTotalSeats())
                 .availableSeats(request.getTotalSeats())
@@ -55,9 +59,10 @@ public class CourseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Course", "id", id));
 
         int seatDifference = request.getTotalSeats() - course.getTotalSeats();
+        com.college.admission.entity.College college = collegeRepository.findByName(request.getCollegeName()).orElse(null);
 
         course.setName(request.getName());
-        course.setCollegeName(request.getCollegeName());
+        course.setCollege(college);
         course.setDescription(request.getDescription());
         course.setTotalSeats(request.getTotalSeats());
         course.setAvailableSeats(course.getAvailableSeats() + seatDifference);

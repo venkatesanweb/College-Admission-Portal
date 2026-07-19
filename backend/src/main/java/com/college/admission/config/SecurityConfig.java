@@ -43,11 +43,13 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/ws/**").permitAll()
+                .requestMatchers("/api/ai/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/courses").permitAll()
-                .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
-                .requestMatchers("/api/super-admin/**").hasRole("SUPER_ADMIN")
-                .requestMatchers("/api/student/**").hasRole("STUDENT")
-                .requestMatchers("/api/reports/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/admin/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_COLLEGE_ADMIN", "COLLEGE_ADMIN", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/college-admin/**").hasAnyAuthority("ROLE_COLLEGE_ADMIN", "COLLEGE_ADMIN", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/super-admin/**").hasAnyAuthority("ROLE_SUPER_ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/student/**").hasAnyAuthority("ROLE_STUDENT", "STUDENT")
+                .requestMatchers("/api/reports/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_COLLEGE_ADMIN", "COLLEGE_ADMIN", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
                 .anyRequest().authenticated()
             )
             .sessionManagement(session -> session

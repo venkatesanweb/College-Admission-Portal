@@ -169,8 +169,6 @@ const SuperAdminDashboard = () => {
           <button className={`sidebar-link ${activeTab === 'logs' ? 'active' : ''}`} onClick={() => setActiveTab('logs')}><FiActivity /> Audit Logs</button>
           <button className={`sidebar-link ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}><FiUsers /> User Management</button>
           <button className={`sidebar-link ${activeTab === 'courses' ? 'active' : ''}`} onClick={() => setActiveTab('courses')}><FiBookOpen /> Course Management</button>
-          <Link to="/admin/dashboard" className="sidebar-link"><FiShield /> Admin Dashboard</Link>
-          <Link to="/admin/reports" className="sidebar-link"><FiBarChart2 /> Reports</Link>
           <Link to="/admin/chat" className="sidebar-link"><FiMessageSquare /> Chat</Link>
         </nav>
         <div className="sidebar-footer">
@@ -299,18 +297,23 @@ const SuperAdminDashboard = () => {
                   <table className="table">
                     <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
                     <tbody>
-                      {users.filter(u => roleFilter === 'ALL' || u.role === roleFilter).map(u => (
-                        <tr key={u.id}>
-                          <td>#{u.id}</td>
-                          <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{u.fullName}</td>
-                          <td>{u.email}</td>
-                          <td><span className="badge badge-submitted">{u.role}</span></td>
-                          <td>{u.blocked ? <span className="badge badge-rejected">Blocked</span> : <span className="badge badge-accepted">Active</span>}</td>
-                          <td>
+                      {users.filter(u => {
+                        const rName = typeof u.role === 'object' ? u.role?.name || '' : (u.role || '');
+                        return roleFilter === 'ALL' || rName.includes(roleFilter);
+                      }).map(u => {
+                        const roleStr = (typeof u.role === 'object' ? u.role?.name : u.role) || '';
+                        return (
+                          <tr key={u.id}>
+                            <td>#{u.id}</td>
+                            <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{u.fullName}</td>
+                            <td>{u.email}</td>
+                            <td><span className="badge badge-submitted">{String(roleStr).replace(/^ROLE_/, '')}</span></td>
+                            <td>{u.blocked ? <span className="badge badge-rejected">Blocked</span> : <span className="badge badge-accepted">Active</span>}</td>
+                            <td>
                             <div style={{ display: 'flex', gap: '8px' }}>
                               {u.id !== user.userId && (
                                 <>
-                                  {u.role === 'ADMIN' && (
+                                  {(roleStr.includes('ADMIN')) && (
                                     <button className="btn btn-danger btn-sm" style={{ backgroundColor: 'var(--danger-color)' }} onClick={() => deleteUser(u.id)}><FiTrash2 /> Delete</button>
                                   )}
                                   {u.blocked ? (
@@ -323,7 +326,8 @@ const SuperAdminDashboard = () => {
                             </div>
                           </td>
                         </tr>
-                      ))}
+                      );
+                    })}
                     </tbody>
                   </table>
                 </div>

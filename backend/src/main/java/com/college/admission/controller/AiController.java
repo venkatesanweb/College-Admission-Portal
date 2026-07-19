@@ -53,7 +53,7 @@ public class AiController {
             @Valid @RequestBody AiChatRequest request,
             @AuthenticationPrincipal User user) {
         
-        String userRole = (user != null && user.getRole() != null) ? user.getRole().name() : "ROLE_STUDENT";
+        String userRole = (user != null && user.getRole() != null) ? user.getRole().getName() : "ROLE_STUDENT";
         String aiResponse = aiService.getAiResponse(request, userRole);
         return ResponseEntity.ok(ApiResponse.success("AI response fetched successfully", aiResponse));
     }

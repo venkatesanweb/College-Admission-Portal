@@ -44,10 +44,15 @@ public class ChatServiceTest {
 
     @BeforeEach
     void setUp() {
-        student = User.builder().id(1L).fullName("Student").role(com.college.admission.enums.Role.STUDENT).build();
-        collegeAdmin = User.builder().id(2L).fullName("College Admin").role(com.college.admission.enums.Role.COLLEGE_ADMIN).build();
-        superAdmin = User.builder().id(3L).fullName("Super Admin").role(com.college.admission.enums.Role.SUPER_ADMIN).build();
-        departmentAdmin = User.builder().id(4L).fullName("Dept Admin").role(com.college.admission.enums.Role.ADMIN).department("CS").build();
+        Role studentRole = Role.builder().name("ROLE_STUDENT").build();
+        Role collegeAdminRole = Role.builder().name("ROLE_COLLEGE_ADMIN").build();
+        Role superAdminRole = Role.builder().name("ROLE_SUPER_ADMIN").build();
+        Role adminRole = Role.builder().name("ROLE_ADMIN").build();
+
+        student = User.builder().id(1L).fullName("Student").role(studentRole).build();
+        collegeAdmin = User.builder().id(2L).fullName("College Admin").role(collegeAdminRole).build();
+        superAdmin = User.builder().id(3L).fullName("Super Admin").role(superAdminRole).build();
+        departmentAdmin = User.builder().id(4L).fullName("Dept Admin").role(adminRole).department("CS").build();
     }
 
     @Test
@@ -86,7 +91,7 @@ public class ChatServiceTest {
         request.setBroadcast(false);
 
         when(userRepository.findById(departmentAdmin.getId())).thenReturn(Optional.of(departmentAdmin));
-        when(userRepository.findDepartmentAdminsForStudent(student.getId())).thenReturn(List.of());
+        when(userRepository.findAll()).thenReturn(List.of());
 
         assertThrows(IllegalStateException.class, () -> {
             chatService.sendMessage(request, student);
@@ -101,7 +106,7 @@ public class ChatServiceTest {
         request.setBroadcast(false);
 
         when(userRepository.findById(departmentAdmin.getId())).thenReturn(Optional.of(departmentAdmin));
-        when(userRepository.findDepartmentAdminsForStudent(student.getId())).thenReturn(List.of(departmentAdmin));
+        when(userRepository.findAll()).thenReturn(List.of(departmentAdmin));
 
         ChatMessage messageSaved = ChatMessage.builder()
                 .id(100L)
