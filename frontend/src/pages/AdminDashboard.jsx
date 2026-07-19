@@ -294,18 +294,28 @@ const AdminDashboard = () => {
                 <table className="table">
                   <thead><tr><th>Title</th><th>Time Range</th><th>Course</th><th>Actions</th></tr></thead>
                   <tbody>
-                    {slots.map(s => (
-                      <tr key={s.id}>
-                        <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{s.title}</td>
-                        <td>{new Date(s.startTime).toLocaleDateString()} {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {new Date(s.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-                        <td>{s.courseName || 'General'}</td>
-                        <td>
-                          <button className="btn btn-ghost btn-sm" onClick={() => fetchBookingDetails(s)} title="View Student Bookings">
-                            <FiUsers size={16} style={{ marginRight: 6 }} /> View Details
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {slots.map(s => {
+                      const isExpired = new Date() > new Date(s.endTime);
+                      return (
+                        <tr key={s.id} style={{ opacity: isExpired ? 0.75 : 1 }}>
+                          <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{s.title}</td>
+                          <td>
+                            {new Date(s.startTime).toLocaleDateString()} {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {new Date(s.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {isExpired && (
+                              <span className="badge badge-rejected" style={{ marginLeft: 10, backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+                                ⏱ Visit Time Ended (Slot Finished)
+                              </span>
+                            )}
+                          </td>
+                          <td>{s.courseName || 'General'}</td>
+                          <td>
+                            <button className="btn btn-ghost btn-sm" onClick={() => fetchBookingDetails(s)} title="View Student Bookings">
+                              <FiUsers size={16} style={{ marginRight: 6 }} /> View Details
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

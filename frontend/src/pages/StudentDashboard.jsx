@@ -319,15 +319,20 @@ const StudentDashboard = () => {
                   </div>
                   <div style={{ padding: '0 24px 24px 24px' }}>
                     <div style={{ display: 'flex', gap: 32, alignItems: 'center' }}>
-                      <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--success)' }}>
+                      <div style={{ fontSize: '1.2rem', fontWeight: 700, color: new Date() > new Date(myBookings[0].appointmentTime) ? '#ef4444' : 'var(--success)' }}>
                         <FiClock style={{ verticalAlign: 'middle', marginRight: 8 }} />
                         {new Date(myBookings[0].appointmentTime).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' })}
+                        {new Date() > new Date(myBookings[0].appointmentTime) && (
+                          <span className="badge badge-rejected" style={{ marginLeft: 12, backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+                            ⏱ Visit Time Ended (Slot Finished)
+                          </span>
+                        )}
                       </div>
                       <div style={{ color: 'var(--text-secondary)' }}>
                         <strong>Slot:</strong> {myBookings[0].title} {myBookings[0].courseName && `(${myBookings[0].courseName})`}
                       </div>
                       <div style={{ marginLeft: 'auto', display: 'flex', gap: 12 }}>
-                        {myBookings[0].slotActionAttempts < 3 && (
+                        {myBookings[0].slotActionAttempts < 3 && new Date() <= new Date(myBookings[0].appointmentTime) && (
                           <>
                             <button className="btn btn-secondary btn-sm" onClick={() => setBookingModal({ slot: myBookings[0], mode: 'reschedule' })}>
                               <FiCornerUpRight /> Reschedule
@@ -355,27 +360,34 @@ const StudentDashboard = () => {
                 {loading ? <div style={{ textAlign: 'center', padding: 40 }}><div className="spinner" style={{ margin: '0 auto' }}></div></div> : 
                  slots.length === 0 ? <div className="empty-state"><FiCalendar size={48} /><h3>No Slots Available</h3></div> : (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>
-                    {slots.map(slot => (
-                      <div key={slot.id} className="card" style={{ padding: 24, transition: 'transform 0.2s', cursor: 'default' }}>
-                        <h4 style={{ fontWeight: 700, fontSize: '1.1rem', marginBottom: 8 }}>{slot.title}</h4>
-                        {slot.description && <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 16 }}>{slot.description}</p>}
-                        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 12 }}>
-                          <FiClock size={14} style={{ marginRight: 6 }} /> {new Date(slot.startTime).toLocaleDateString()}
-                          <br />
-                          <span style={{ marginLeft: 20 }}>{new Date(slot.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — {new Date(slot.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    {slots.map(slot => {
+                      const isExpired = new Date() > new Date(slot.endTime);
+                      return (
+                        <div key={slot.id} className="card" style={{ padding: 24, transition: 'transform 0.2s', cursor: 'default', opacity: isExpired ? 0.75 : 1 }}>
+                          <h4 style={{ fontWeight: 700, fontSize: '1.1rem', marginBottom: 8 }}>{slot.title}</h4>
+                          {slot.description && <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 16 }}>{slot.description}</p>}
+                          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 12 }}>
+                            <FiClock size={14} style={{ marginRight: 6 }} /> {new Date(slot.startTime).toLocaleDateString()}
+                            <br />
+                            <span style={{ marginLeft: 20 }}>{new Date(slot.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — {new Date(slot.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
+                            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Total Bookings: {slot.bookedCount}</span>
+                            {isExpired ? (
+                              <span className="badge badge-rejected" style={{ backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+                                ⏱ Slot Finished (Visit Time Ended)
+                              </span>
+                            ) : slot.bookedByCurrentUser ? (
+                              <span className="badge badge-accepted">✓ Booked</span>
+                            ) : (myBookings.length > 0) ? (
+                              <button className="btn btn-secondary btn-sm" disabled>Already Booked</button>
+                            ) : (
+                              <button className="btn btn-primary btn-sm" onClick={() => { setBookingModal({ slot, mode: 'book' }); setSelectedTime(''); }}>Book Window</button>
+                            )}
+                          </div>
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
-                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Total Bookings: {slot.bookedCount}</span>
-                          {slot.bookedByCurrentUser ? (
-                            <span className="badge badge-accepted">✓ Booked</span>
-                          ) : (myBookings.length > 0) ? (
-                            <button className="btn btn-secondary btn-sm" disabled>Already Booked</button>
-                          ) : (
-                            <button className="btn btn-primary btn-sm" onClick={() => { setBookingModal({ slot, mode: 'book' }); setSelectedTime(''); }}>Book Window</button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
