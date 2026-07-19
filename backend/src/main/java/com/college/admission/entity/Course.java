@@ -23,6 +23,10 @@ public class Course {
     @Column(nullable = false, unique = true)
     private String name;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "college_id")
+    private College college;
+
     @Column(nullable = false)
     private String collegeName;
 
