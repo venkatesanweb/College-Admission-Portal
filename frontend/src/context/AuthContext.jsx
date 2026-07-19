@@ -21,11 +21,6 @@ export function AuthProvider({ children }) {
       if (savedToken && savedUser) {
         const parsedUser = JSON.parse(savedUser);
 
-        // Normalize role: ensure ROLE_ prefix (handles stale cached tokens)
-        if (parsedUser.role && !parsedUser.role.startsWith('ROLE_')) {
-          parsedUser.role = 'ROLE_' + parsedUser.role;
-        }
-
         const parts = savedToken.split('.');
         if (parts.length === 3) {
           const payload = JSON.parse(atob(parts[1]));
@@ -56,19 +51,6 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const response = await API.post('/auth/login', { email, password });
-    const data = response.data.data;
-    if (data.requiresTwoFactor) {
-      return data;
-    }
-    localStorage.setItem('token', data.token);
-    localStorage.setItem('user', JSON.stringify(data));
-    setToken(data.token);
-    setUser(data);
-    return data;
-  };
-
-  const verifyTwoFactor = async (email, otp, tempToken) => {
-    const response = await API.post('/auth/verify-2fa', { email, otp, tempToken });
     const data = response.data.data;
     localStorage.setItem('token', data.token);
     localStorage.setItem('user', JSON.stringify(data));
@@ -106,13 +88,11 @@ export function AuthProvider({ children }) {
     login,
     register,
     sendOtp,
-    verifyTwoFactor,
     logout,
     isAuthenticated: !!token,
-    isStudent: user?.role === 'ROLE_STUDENT',
-    isAdmin: user?.role === 'ROLE_ADMIN' || user?.role === 'ROLE_COLLEGE_ADMIN' || user?.role === 'ROLE_SUPER_ADMIN',
-    isCollegeAdmin: user?.role === 'ROLE_COLLEGE_ADMIN',
-    isSuperAdmin: user?.role === 'ROLE_SUPER_ADMIN',
+    isStudent: user?.role === 'STUDENT',
+    isAdmin: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN',
+    isSuperAdmin: user?.role === 'SUPER_ADMIN',
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -10,6 +10,7 @@ public class CourseRequest {
     @NotBlank(message = "Course name is required")
     private String name;
 
+    @NotBlank(message = "College name is required")
     private String collegeName;
 
     private String description;

@@ -3,7 +3,6 @@ package com.college.admission.controller;
 import com.college.admission.dto.request.LoginRequest;
 import com.college.admission.dto.request.OtpRequest;
 import com.college.admission.dto.request.RegisterRequest;
-import com.college.admission.dto.request.Verify2FaRequest;
 import com.college.admission.dto.response.ApiResponse;
 import com.college.admission.dto.response.AuthResponse;
 import com.college.admission.service.AuthService;
@@ -34,15 +33,6 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
         AuthResponse response = authService.login(request);
-        if (response.isRequiresTwoFactor()) {
-            return ResponseEntity.ok(ApiResponse.success("2FA Required", response));
-        }
         return ResponseEntity.ok(ApiResponse.success("Login successful", response));
-    }
-
-    @PostMapping("/verify-2fa")
-    public ResponseEntity<ApiResponse<AuthResponse>> verifyTwoFactor(@Valid @RequestBody Verify2FaRequest request) {
-        AuthResponse response = authService.verifyTwoFactor(request.getEmail(), request.getOtp(), request.getTempToken());
-        return ResponseEntity.ok(ApiResponse.success("2FA verification successful", response));
     }
 }

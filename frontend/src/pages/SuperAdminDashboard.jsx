@@ -12,38 +12,32 @@ const SuperAdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('logs');
   const [logs, setLogs] = useState([]);
   const [users, setUsers] = useState([]);
-  const [colleges, setColleges] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [logPage, setLogPage] = useState(0);
   const [logTotalPages, setLogTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [adminStep, setAdminStep] = useState(1);
-  const [newAdmin, setNewAdmin] = useState({ fullName: '', email: '', password: '', phone: '', otp: '', collegeId: '' });
+  const [newAdmin, setNewAdmin] = useState({ fullName: '', email: '', password: '', phone: '', otp: '' });
   const [roleFilter, setRoleFilter] = useState('ALL');
 
-  // College modal state
-  const [collegeModal, setCollegeModal] = useState(null); // null | 'new'
-  const [collegeForm, setCollegeForm] = useState({ name: '', description: '' });
+  // Course modal state
+  const [courseModal, setCourseModal] = useState(null); // null | 'new' | courseId
+  const [courseForm, setCourseForm] = useState({ name: '', collegeName: '', description: '', totalSeats: '', duration: '', fees: '' });
 
   useEffect(() => {
     if (activeTab === 'logs') fetchLogs();
-    if (activeTab === 'users') { fetchUsers(); fetchColleges(); }
-    if (activeTab === 'colleges') fetchColleges();
+    if (activeTab === 'users') fetchUsers();
+    if (activeTab === 'courses') fetchCourses();
   }, [activeTab, logPage]);
 
   const fetchLogs = async () => {
     setLoading(true);
     try {
       const res = await API.get(`/super-admin/logs?page=${logPage}&size=20`);
-      const data = res.data.data;
-      if (data && data.content) {
-        setLogs(data.content || []);
-        setLogTotalPages(data.totalPages || 0);
-      } else {
-        setLogs(Array.isArray(data) ? data : []);
-        setLogTotalPages(0);
-      }
+      setLogs(res.data.data.content);
+      setLogTotalPages(res.data.data.totalPages);
     } catch (err) { toast.error('Failed to load logs'); }
     finally { setLoading(false); }
   };
@@ -52,17 +46,17 @@ const SuperAdminDashboard = () => {
     setLoading(true);
     try {
       const res = await API.get('/super-admin/users');
-      setUsers(res.data.data || []);
+      setUsers(res.data.data);
     } catch (err) { toast.error('Failed to load users'); }
     finally { setLoading(false); }
   };
 
-  const fetchColleges = async () => {
+  const fetchCourses = async () => {
     setLoading(true);
     try {
-      const res = await API.get('/super-admin/colleges');
-      setColleges(res.data.data || []);
-    } catch (err) { toast.error('Failed to load colleges'); }
+      const res = await API.get('/super-admin/courses');
+      setCourses(res.data.data);
+    } catch (err) { toast.error('Failed to load courses'); }
     finally { setLoading(false); }
   };
 
@@ -83,10 +77,10 @@ const SuperAdminDashboard = () => {
   };
 
   const deleteUser = async (userId) => {
-    if (!window.confirm('Are you sure you want to delete this College Admin?')) return;
+    if (!window.confirm('Are you sure you want to delete this admin?')) return;
     try {
       await API.delete(`/super-admin/users/${userId}`);
-      toast.success('College Admin deleted successfully');
+      toast.success('Admin deleted successfully');
       fetchUsers();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed to delete user'); }
   };
@@ -107,35 +101,62 @@ const SuperAdminDashboard = () => {
 
   const handleAddAdmin = async (e) => {
     e.preventDefault();
-    if (!newAdmin.collegeId) {
-      toast.error('Please select a college for the College Admin.');
-      return;
-    }
     try {
-      await API.post(`/super-admin/users/admin?collegeId=${newAdmin.collegeId}`, newAdmin);
-      toast.success('College Admin user added successfully!');
+      await API.post('/super-admin/users/admin', newAdmin);
+      toast.success('Admin user added successfully!');
       setIsAdminModalOpen(false);
       setAdminStep(1);
-      setNewAdmin({ fullName: '', email: '', password: '', phone: '', otp: '', collegeId: '' });
+      setNewAdmin({ fullName: '', email: '', password: '', phone: '', otp: '' });
       fetchUsers();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to add Admin');
     }
   };
 
-  const handleSaveCollege = async (e) => {
+  const handleSaveCourse = async (e) => {
     e.preventDefault();
     try {
-      await API.post('/super-admin/colleges', collegeForm);
-      toast.success('College created!');
-      setCollegeModal(null);
-      fetchColleges();
-    } catch (err) { toast.error(err.response?.data?.message || 'Failed to save college'); }
+      const payload = {
+        ...courseForm,
+        totalSeats: parseInt(courseForm.totalSeats),
+        fees: parseFloat(courseForm.fees || 0),
+      };
+      if (courseModal === 'new') {
+        await API.post('/super-admin/courses', payload);
+        toast.success('Course created!');
+      } else {
+        await API.put(`/super-admin/courses/${courseModal}`, payload);
+        toast.success('Course updated!');
+      }
+      setCourseModal(null);
+      fetchCourses();
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to save course'); }
   };
 
-  const openNewCollege = () => {
-    setCollegeForm({ name: '', description: '' });
-    setCollegeModal('new');
+  const deleteCourse = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this course?')) return;
+    try {
+      await API.delete(`/super-admin/courses/${id}`);
+      toast.success('Course deleted');
+      fetchCourses();
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to delete course'); }
+  };
+
+  const openEditCourse = (course) => {
+    setCourseForm({
+      name: course.name,
+      collegeName: course.collegeName || '',
+      description: course.description || '',
+      totalSeats: course.totalSeats,
+      duration: course.duration || '',
+      fees: course.fees || '',
+    });
+    setCourseModal(course.id);
+  };
+
+  const openNewCourse = () => {
+    setCourseForm({ name: '', collegeName: '', description: '', totalSeats: '', duration: '', fees: '' });
+    setCourseModal('new');
   };
 
   const handleLogout = () => { logout(); navigate('/login'); };
@@ -147,7 +168,7 @@ const SuperAdminDashboard = () => {
         <nav className="sidebar-nav">
           <button className={`sidebar-link ${activeTab === 'logs' ? 'active' : ''}`} onClick={() => setActiveTab('logs')}><FiActivity /> Audit Logs</button>
           <button className={`sidebar-link ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}><FiUsers /> User Management</button>
-          <button className={`sidebar-link ${activeTab === 'colleges' ? 'active' : ''}`} onClick={() => setActiveTab('colleges')}><FiBookOpen /> Institution Management</button>
+          <button className={`sidebar-link ${activeTab === 'courses' ? 'active' : ''}`} onClick={() => setActiveTab('courses')}><FiBookOpen /> Course Management</button>
           <Link to="/admin/dashboard" className="sidebar-link"><FiShield /> Admin Dashboard</Link>
           <Link to="/admin/reports" className="sidebar-link"><FiBarChart2 /> Reports</Link>
           <Link to="/admin/chat" className="sidebar-link"><FiMessageSquare /> Chat</Link>
@@ -166,7 +187,7 @@ const SuperAdminDashboard = () => {
           <h1 className="topbar-title">
             {activeTab === 'logs' && 'Audit Logs'}
             {activeTab === 'users' && 'User Management'}
-            {activeTab === 'colleges' && 'Institution Management'}
+            {activeTab === 'courses' && 'Course Management'}
           </h1>
         </header>
 
@@ -218,12 +239,12 @@ const SuperAdminDashboard = () => {
             <div className="card">
               <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div><h2 className="card-title">All Users</h2><p className="card-subtitle">{users.length} registered users</p></div>
-                <button className="btn btn-primary" onClick={() => setIsAdminModalOpen(true)}>+ Add Institution Admin</button>
+                <button className="btn btn-primary" onClick={() => setIsAdminModalOpen(true)}>+ Add Admin</button>
               </div>
 
               {isAdminModalOpen && (
                 <div style={{ padding: '20px', borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-secondary)', marginBottom: '20px', borderRadius: '8px' }}>
-                  <h3>Create New Institution Admin</h3>
+                  <h3>Create New Admin</h3>
                   {adminStep === 1 ? (
                     <div style={{ display: 'grid', gap: '16px', gridTemplateColumns: '1fr 1fr', marginTop: '16px' }}>
                       <div className="form-group">
@@ -241,15 +262,6 @@ const SuperAdminDashboard = () => {
                       <div className="form-group">
                         <label className="form-label">Phone</label>
                         <input className="form-input" value={newAdmin.phone} onChange={e => setNewAdmin({ ...newAdmin, phone: e.target.value })} />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Assign Institution</label>
-                        <select className="form-input" required value={newAdmin.collegeId} onChange={e => setNewAdmin({ ...newAdmin, collegeId: e.target.value })}>
-                          <option value="">-- Select Institution --</option>
-                          {colleges.map(c => (
-                            <option key={c.id} value={c.id}>{c.name}</option>
-                          ))}
-                        </select>
                       </div>
                       <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
                         <button type="button" className="btn btn-secondary" onClick={() => setIsAdminModalOpen(false)}>Cancel</button>
@@ -280,8 +292,7 @@ const SuperAdminDashboard = () => {
                     <select className="form-input" style={{ width: '200px', display: 'inline-block' }} value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
                       <option value="ALL">All Users</option>
                       <option value="STUDENT">Students</option>
-                      <option value="ADMIN">Dept Admins</option>
-                      <option value="COLLEGE_ADMIN">Institution Admins</option>
+                      <option value="ADMIN">Admins</option>
                       <option value="SUPER_ADMIN">Super Admins</option>
                     </select>
                   </div>
@@ -293,13 +304,13 @@ const SuperAdminDashboard = () => {
                           <td>#{u.id}</td>
                           <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{u.fullName}</td>
                           <td>{u.email}</td>
-                          <td><span className="badge badge-submitted">{u.role?.name || u.role}</span></td>
+                          <td><span className="badge badge-submitted">{u.role}</span></td>
                           <td>{u.blocked ? <span className="badge badge-rejected">Blocked</span> : <span className="badge badge-accepted">Active</span>}</td>
                           <td>
                             <div style={{ display: 'flex', gap: '8px' }}>
                               {u.id !== user.userId && (
                                 <>
-                                  {(u.role === 'ADMIN' || u.role === 'COLLEGE_ADMIN') && (
+                                  {u.role === 'ADMIN' && (
                                     <button className="btn btn-danger btn-sm" style={{ backgroundColor: 'var(--danger-color)' }} onClick={() => deleteUser(u.id)}><FiTrash2 /> Delete</button>
                                   )}
                                   {u.blocked ? (
@@ -320,15 +331,15 @@ const SuperAdminDashboard = () => {
             </div>
           )}
 
-          {/* ========== COLLEGES TAB ========== */}
-          {activeTab === 'colleges' && (
+          {/* ========== COURSES TAB ========== */}
+          {activeTab === 'courses' && (
             <div className="card">
               <div className="card-header">
                 <div>
-                  <h2 className="card-title">Institution Management</h2>
-                  <p className="card-subtitle">{colleges.length} institutions &nbsp;<span style={{ fontSize: '0.75rem', color: 'var(--success, #10b981)', fontWeight: 500 }}>✓ Super Admin access</span></p>
+                  <h2 className="card-title">Course Management</h2>
+                  <p className="card-subtitle">{courses.length} courses &nbsp;<span style={{ fontSize: '0.75rem', color: 'var(--success, #10b981)', fontWeight: 500 }}>✓ Super Admin access</span></p>
                 </div>
-                <button className="btn btn-primary" onClick={openNewCollege}><FiPlus /> Add Institution</button>
+                <button className="btn btn-primary" onClick={openNewCourse}><FiPlus /> Add Course</button>
               </div>
               {loading ? (
                 <div style={{ textAlign: 'center', padding: 40 }}><div className="spinner" style={{ margin: '0 auto' }}></div></div>
@@ -336,33 +347,27 @@ const SuperAdminDashboard = () => {
                 <div className="table-container">
                   <table className="table">
                     <thead>
-                      <tr><th>ID</th><th>Institution Name</th><th>Description</th><th>Unique Link</th></tr>
+                      <tr><th>College</th><th>Course</th><th>Duration</th><th>Fees</th><th>Total Seats</th><th>Available</th><th>Actions</th></tr>
                     </thead>
                     <tbody>
-                      {colleges.map(c => (
+                      {courses.map(c => (
                         <tr key={c.id}>
-                          <td>{c.id}</td>
+                          <td>{c.collegeName}</td>
                           <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{c.name}</td>
-                          <td>{c.description || '—'}</td>
+                          <td>{c.duration || '—'}</td>
+                          <td>₹{c.fees || 0}</td>
+                          <td>{c.totalSeats}</td>
+                          <td><span className={`badge ${c.availableSeats > 0 ? 'badge-accepted' : 'badge-rejected'}`}>{c.availableSeats}</span></td>
                           <td>
-                            {c.uniqueSlug ? (
-                              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                                <span style={{ fontSize: '0.75rem', background: 'var(--bg-input)', padding: '4px 8px', borderRadius: 4, fontFamily: 'monospace' }}>
-                                  /apply/c/{c.uniqueSlug}
-                                </span>
-                                <button className="btn btn-secondary btn-sm" style={{ padding: '4px 8px' }} onClick={() => {
-                                  navigator.clipboard.writeText(`${window.location.origin}/apply/c/${c.uniqueSlug}`);
-                                  toast.success("Link copied!");
-                                }}>Copy</button>
-                              </div>
-                            ) : (
-                              <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>N/A (Old Record)</span>
-                            )}
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <button className="btn btn-ghost btn-sm" title="Edit" onClick={() => openEditCourse(c)}><FiEdit /></button>
+                              <button className="btn btn-ghost btn-sm" title="Delete" style={{ color: 'var(--danger)' }} onClick={() => deleteCourse(c.id)}><FiTrash2 /></button>
+                            </div>
                           </td>
                         </tr>
                       ))}
-                      {colleges.length === 0 && (
-                        <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 32 }}>No institutions yet. Click "Add Institution" to create one.</td></tr>
+                      {courses.length === 0 && (
+                        <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 32 }}>No courses yet. Click "Add Course" to create one.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -373,27 +378,45 @@ const SuperAdminDashboard = () => {
         </div>
       </main>
 
-      {/* ===== College Modal ===== */}
-      {collegeModal && (
-        <div className="modal-overlay" onClick={() => setCollegeModal(null)}>
+      {/* ===== Course Modal ===== */}
+      {courseModal && (
+        <div className="modal-overlay" onClick={() => setCourseModal(null)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>Add Institution</h2>
-              <button className="modal-close" onClick={() => setCollegeModal(null)}>×</button>
+              <h2>{courseModal === 'new' ? 'Add Course' : 'Edit Course'}</h2>
+              <button className="modal-close" onClick={() => setCourseModal(null)}>×</button>
             </div>
-            <form onSubmit={handleSaveCollege}>
+            <form onSubmit={handleSaveCourse}>
               <div className="form-group">
-                <label className="form-label">Institution Name *</label>
-                <input className="form-input" value={collegeForm.name} onChange={e => setCollegeForm({ ...collegeForm, name: e.target.value })} required />
+                <label className="form-label">College Name *</label>
+                <input className="form-input" value={courseForm.collegeName} onChange={e => setCourseForm({ ...courseForm, collegeName: e.target.value })} required />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Program / Course Name *</label>
+                <input className="form-input" value={courseForm.name} onChange={e => setCourseForm({ ...courseForm, name: e.target.value })} required />
               </div>
               <div className="form-group">
                 <label className="form-label">Description</label>
-                <textarea className="form-textarea" rows={3} value={collegeForm.description} onChange={e => setCollegeForm({ ...collegeForm, description: e.target.value })} />
+                <textarea className="form-textarea" rows={3} value={courseForm.description} onChange={e => setCourseForm({ ...courseForm, description: e.target.value })} />
+              </div>
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label">Total Seats *</label>
+                  <input type="number" min="1" className="form-input" value={courseForm.totalSeats} onChange={e => setCourseForm({ ...courseForm, totalSeats: e.target.value })} required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Duration</label>
+                  <input className="form-input" placeholder="e.g. 4 Years" value={courseForm.duration} onChange={e => setCourseForm({ ...courseForm, duration: e.target.value })} />
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Fees (₹)</label>
+                <input type="number" min="0" className="form-input" value={courseForm.fees} onChange={e => setCourseForm({ ...courseForm, fees: e.target.value })} />
               </div>
               <div style={{ display: 'flex', gap: 12, marginTop: 8 }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setCollegeModal(null)}>Cancel</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setCourseModal(null)}>Cancel</button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
-                  Create Institution
+                  {courseModal === 'new' ? 'Create Course' : 'Save Changes'}
                 </button>
               </div>
             </form>

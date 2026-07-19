@@ -1,14 +1,21 @@
-# IDE and System Files
+# Root gitignore
 .vscode/
-.idea/
+
+# Backend
+backend/target/
+backend/*.log
+backend/uploads/
+backend/maven.zip
+backend/apache-maven-*/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+frontend/*.local
+frontend/.env
+
+# OS Files
 .DS_Store
 Thumbs.db
-*.log
-*.tmp
-
-# Ignore dependencies at root (if any)
-node_modules/
-target/
-dist/
-build/
-backend/uploads/

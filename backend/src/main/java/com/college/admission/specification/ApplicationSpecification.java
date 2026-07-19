@@ -21,9 +21,7 @@ public class ApplicationSpecification {
             LocalDateTime endDate,
             String search,
             String collegeName,
-            String admissionCategory,
-            Long collegeId,
-            String department
+            String admissionCategory
     ) {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -52,19 +50,11 @@ public class ApplicationSpecification {
             }
 
             if (collegeName != null && !collegeName.isBlank()) {
-                predicates.add(criteriaBuilder.equal(root.get("course").get("college").get("name"), collegeName));
+                predicates.add(criteriaBuilder.equal(root.get("course").get("collegeName"), collegeName));
             }
 
             if (admissionCategory != null && !admissionCategory.isBlank()) {
                 predicates.add(criteriaBuilder.equal(root.get("admissionCategory"), admissionCategory));
-            }
-
-            if (collegeId != null) {
-                predicates.add(criteriaBuilder.equal(root.get("course").get("college").get("id"), collegeId));
-            }
-
-            if (department != null && !department.isBlank()) {
-                predicates.add(criteriaBuilder.equal(root.get("course").get("department"), department));
             }
 
             if (startDate != null) {
