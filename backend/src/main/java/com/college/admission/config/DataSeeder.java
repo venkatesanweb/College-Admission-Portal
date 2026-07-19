@@ -29,7 +29,7 @@ public class DataSeeder implements CommandLineRunner {
             User superAdmin = User.builder()
                     .fullName("Super Admin")
                     .email(superAdminEmail)
-                    .password(passwordEncoder.encode("Deesan@1216"))
+                    .password(passwordEncoder.encode("Admin@1234"))
                     .phone("1234567890")
                     .role(Role.SUPER_ADMIN)
                     .blocked(false)
@@ -43,8 +43,7 @@ public class DataSeeder implements CommandLineRunner {
                 superAdmin.setRole(Role.SUPER_ADMIN);
                 updated = true;
             }
-            // Temporarily update password on restart to ensure they can login with the requested password
-            superAdmin.setPassword(passwordEncoder.encode("Deesan@1216"));
+            superAdmin.setPassword(passwordEncoder.encode("Admin@1234"));
             updated = true;
             
             if (updated) {
