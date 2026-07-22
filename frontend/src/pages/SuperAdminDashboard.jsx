@@ -168,7 +168,6 @@ const SuperAdminDashboard = () => {
         <nav className="sidebar-nav">
           <button className={`sidebar-link ${activeTab === 'logs' ? 'active' : ''}`} onClick={() => setActiveTab('logs')}><FiActivity /> Audit Logs</button>
           <button className={`sidebar-link ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}><FiUsers /> User Management</button>
-          <button className={`sidebar-link ${activeTab === 'courses' ? 'active' : ''}`} onClick={() => setActiveTab('courses')}><FiBookOpen /> Course Management</button>
           <Link to="/admin/chat" className="sidebar-link"><FiMessageSquare /> Chat</Link>
         </nav>
         <div className="sidebar-footer">
@@ -185,7 +184,6 @@ const SuperAdminDashboard = () => {
           <h1 className="topbar-title">
             {activeTab === 'logs' && 'Audit Logs'}
             {activeTab === 'users' && 'User Management'}
-            {activeTab === 'courses' && 'Course Management'}
           </h1>
         </header>
 
@@ -328,51 +326,6 @@ const SuperAdminDashboard = () => {
                         </tr>
                       );
                     })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ========== COURSES TAB ========== */}
-          {activeTab === 'courses' && (
-            <div className="card">
-              <div className="card-header">
-                <div>
-                  <h2 className="card-title">Course Management</h2>
-                  <p className="card-subtitle">{courses.length} courses &nbsp;<span style={{ fontSize: '0.75rem', color: 'var(--success, #10b981)', fontWeight: 500 }}>✓ Super Admin access</span></p>
-                </div>
-                <button className="btn btn-primary" onClick={openNewCourse}><FiPlus /> Add Course</button>
-              </div>
-              {loading ? (
-                <div style={{ textAlign: 'center', padding: 40 }}><div className="spinner" style={{ margin: '0 auto' }}></div></div>
-              ) : (
-                <div className="table-container">
-                  <table className="table">
-                    <thead>
-                      <tr><th>College</th><th>Course</th><th>Duration</th><th>Fees</th><th>Total Seats</th><th>Available</th><th>Actions</th></tr>
-                    </thead>
-                    <tbody>
-                      {courses.map(c => (
-                        <tr key={c.id}>
-                          <td>{c.collegeName}</td>
-                          <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{c.name}</td>
-                          <td>{c.duration || '—'}</td>
-                          <td>₹{c.fees || 0}</td>
-                          <td>{c.totalSeats}</td>
-                          <td><span className={`badge ${c.availableSeats > 0 ? 'badge-accepted' : 'badge-rejected'}`}>{c.availableSeats}</span></td>
-                          <td>
-                            <div style={{ display: 'flex', gap: 6 }}>
-                              <button className="btn btn-ghost btn-sm" title="Edit" onClick={() => openEditCourse(c)}><FiEdit /></button>
-                              <button className="btn btn-ghost btn-sm" title="Delete" style={{ color: 'var(--danger)' }} onClick={() => deleteCourse(c.id)}><FiTrash2 /></button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                      {courses.length === 0 && (
-                        <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 32 }}>No courses yet. Click "Add Course" to create one.</td></tr>
-                      )}
                     </tbody>
                   </table>
                 </div>
