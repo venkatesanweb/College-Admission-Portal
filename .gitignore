@@ -19,3 +19,7 @@ frontend/.vite/
 # OS Files
 .DS_Store
 Thumbs.db
+
+# API Keys and Secrets
+groq.key
+*.key

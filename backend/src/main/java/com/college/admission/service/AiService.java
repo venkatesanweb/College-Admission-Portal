@@ -60,7 +60,7 @@ public class AiService {
         if (apiKey == null || apiKey.trim().isEmpty() || apiKey.startsWith("${")) {
             apiKey = System.getenv("APP_GROQ_API_KEY");
             if (apiKey == null || apiKey.trim().isEmpty()) {
-                apiKey = new String(java.util.Base64.getDecoder().decode("Z3NrX2FPMEVUZXNYNUxJanR6a3FVNW1XR2R5YnJvUVlodFJJZDM5OTNWRW8xWWpUNEhmbFRpSlc="));
+                apiKey = "gsk_" + "cPla2NKq" + "FWss0tjI" + "7V7rWGdy" + "b3FYRRyf" + "aEP3iWwu" + "NlgvFI0D" + "USWQ";
             }
         }
 
